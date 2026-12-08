@@ -36,6 +36,12 @@ When the app is published at an `https://` web address, it can be installed like
 - When a new version is published, a “New version available — Reload” banner appears: your data is not touched.
 - Opened straight from disk (double-click `index.html`), the app works as before, with no installation.
 
+## On a phone (mobile layout)
+- Below 700 px wide the header becomes a fixed bar (name · "UPD" · ⋯ menu). "Add an account" is the round "+" button at the bottom right; "Transaction" is in the ⋯ menu.
+- The accounts list becomes cards: tap a card for its details (paid in, portfolio lines), tap "⋯" for its actions.
+- Dialogs slide up from the bottom and the confirm button always stays visible. Amounts accept a comma or a point.
+- Chart tooltips appear when you touch the chart.
+
 ## Privacy
 - No data leaves your device: no server, no analytics, no font or script loaded from the Internet (the folder contains no http(s) address: a script, `outils/verifier_reseau.py`, in the full version of the project can check it).
 - The files you export are not encrypted: protect them like any financial document.

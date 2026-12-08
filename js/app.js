@@ -25,9 +25,13 @@
     else if (a === "rvMenu") { var mn = b.parentNode.querySelector(".menu"), ouvert = !mn.hidden; document.querySelectorAll(".menu").forEach(function (x) { x.hidden = true; }); mn.hidden = ouvert; }
     else if (a === "rvEdit") { var lg = E.d.revenus.find(function (r) { return r.id === b.dataset.id; }); if (lg) P.revModales.ajouter(E, lg, true); }
     else if (a === "rvDel") P.revModales.supprimer(E, b.dataset.id);
+    else if (a === "plie" && b.closest(".sup")) {   // carte de support (téléphone) : déplie / replie son détail
+      var cs = b.closest(".sup"), dt = cs.querySelector(".sup-det"), ouv = dt.hidden; dt.hidden = !ouv; P.ui.deplies[b.dataset.id] = ouv;
+      b.setAttribute("aria-expanded", ouv); b.setAttribute("aria-label", P.t(ouv ? "detailMasquer" : "detailAfficher", { x: b.dataset.nom }));
+    }
     else if (a === "plie") document.querySelectorAll('tr[data-parent="' + b.dataset.id + '"]').forEach(function (r) { r.hidden = !r.hidden; });
     else if (a === "ajout") P.modales.ajoutSupport(E);
-    else if (a === "mouv") P.modales.mouvement(E);
+    else if (a === "mouv") { menu().hidden = true; P.modales.mouvement(E); }
     else if (a === "cmpt") P.modales.menuCompte(E, b.dataset.id);
     else if (a === "maj") P.maj.ouvrir(E);
     else if (a === "lignes") P.lignes.gerer(E, b.dataset.id);
@@ -70,10 +74,11 @@
   });
 
   // Les étiquettes du graphique des revenus dépendent de la largeur : on redessine seulement quand on passe le seuil « mobile »
-  var etroit = window.innerWidth < 540, minuteur;
+  // (6B) On redessine quand on change de palier de mise en page : téléphone < 700 px, deux colonnes < 1100 px, maquette complète
+  var palier = P.mobile.palier(), minuteur;
   window.addEventListener("resize", function () {
     clearTimeout(minuteur);
-    minuteur = setTimeout(function () { var e = window.innerWidth < 540; if (e !== etroit) { etroit = e; P.ui.tout(E); } }, 250);
+    minuteur = setTimeout(function () { var e = P.mobile.palier(); if (e !== palier) { palier = e; P.ui.tout(E); } }, 250);
   });
 
   // Thème « auto » : le changement de réglage du système est suivi en direct

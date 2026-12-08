@@ -14,6 +14,8 @@ P.charts = {
     Chart.defaults.color = C.css("--txt2"); Chart.defaults.font.family = "Inter, system-ui, sans-serif";
     if (C.inst[id]) C.inst[id].destroy();
     cfg.options = Object.assign({ responsive: true, maintainAspectRatio: false }, cfg.options);
+    if (P.mobile && P.mobile.mouvementReduit()) cfg.options.animation = false;   // « réduire les animations » du système : aucune animation
+    var tp = cfg.options.plugins = cfg.options.plugins || {}; tp.tooltip = Object.assign({ padding: 10, titleFont: { size: 13 }, bodyFont: { size: 12 }, footerFont: { size: 12 }, boxPadding: 4 }, tp.tooltip);
     C.inst[id] = new Chart(document.getElementById(id), cfg);
   },
   // Axes communs : pas de bordure, grille très discrète, textes 11 px
@@ -98,7 +100,7 @@ P.charts = {
           pointRadius: pts.map(function (p) { return p.date === selDate ? 6 : 4; }), pointBackgroundColor: pts.map(function (p) { return p.date === selDate ? C.css("--txt") : pat; }) }),
         serie("investissement", P.t("inv"), C.css("--in-ligne"), { borderDash: [5, 5] }),
         serie("epargne", P.t("ep"), C.css("--ep-a"), { borderDash: [2, 4] }) ] },
-      options: { interaction: { mode: "index", intersect: false },
+      options: { interaction: P.mobile && P.mobile.tactile() ? { mode: "nearest", axis: "x", intersect: false } : { mode: "index", intersect: false },   // toucher près de la courbe suffit, sans survol
         scales: C.axes({ x: { type: "linear", min: pts.length ? pts[0].x : undefined, max: pts.length ? pts[pts.length - 1].x : undefined, ticks: { maxTicksLimit: 6, callback: function (v) { return new Date(v).toLocaleDateString(P.format.loc(), { month: "short", year: "2-digit" }); } } } }),
         plugins: { legend: C.legende(), tooltip: { callbacks: { title: function (i) { return P.format.date(i[0].parsed.x); }, label: function (c) { return c.dataset.label + " : " + P.format.gros(c.raw.y); } } } } } });
   },
@@ -108,7 +110,7 @@ P.charts = {
     s.comptes.forEach(function (e) { var c = P.calc.compte(d, e.id); if (!c || (c.famille === "autre" && !avecMat)) return;
       L.push(c.nom); V.push(P.calc.eur(d, c, e.valeur)); K.push(C.couleur(d, c)); });
     C.dessiner("gCamembert", { type: "doughnut", data: { labels: L, datasets: [{ data: V, backgroundColor: K, borderWidth: 0, hoverOffset: 7 }] },
-      options: { cutout: "76%", plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.label + " : " + P.format.gros(c.raw); } } } } } });
+      options: { cutout: P.mobile && P.mobile.tactile() ? "68%" : "76%", interaction: { mode: "nearest", intersect: !(P.mobile && P.mobile.tactile()) }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.label + " : " + P.format.gros(c.raw); } } } } } });
     return { L: L, K: K, total: V.reduce(function (a, b) { return a + b; }, 0) };
   }
 };

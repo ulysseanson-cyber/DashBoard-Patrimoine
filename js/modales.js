@@ -1,7 +1,7 @@
 /* modales.js — fenêtres de saisie : ajout de support, mouvement, actions sur un compte. Tous les textes passent par P.t(). */
 P.modales = (function () {
   var el = null, esc = P.format.esc, t = P.t;
-  function fermer() { if (el) { el.remove(); el = null; } }
+  function fermer() { if (el) { el.remove(); el = null; } document.documentElement.classList.remove("modale-ouverte"); }
   function champHTML(c) {
     var v = c.valeur == null ? "" : c.valeur, id = "ch-" + c.id, ctl;
     if (c.type === "case") return '<div class="champ" data-wrap="' + c.id + '"><label class="case"><input type="checkbox" id="' + id + '" data-champ="' + c.id + '"' + (c.valeur ? " checked" : "") + "> " + esc(c.label) + '</label><div class="err" data-err="' + c.id + '"></div></div>';
@@ -31,12 +31,12 @@ P.modales = (function () {
   function ouvrir(o) {
     fermer();
     var cible = el = document.createElement("div"); el.className = "modale-fond";
-    el.innerHTML = '<div class="modale' + (o.large ? " large" : "") + '" role="dialog" aria-modal="true" aria-label="' + esc(o.titre) + '"><div class="modale-tete"><b>' + esc(o.titre) + '</b><button class="btn mini" data-m="fermer" aria-label="' + esc(t("fermer")) + '">✕</button></div><div class="modale-corps">' +
+    el.innerHTML = '<div class="modale' + (o.large ? " large" : "") + '" role="dialog" aria-modal="true" aria-label="' + esc(o.titre) + '"><div class="modale-tete"><b>' + esc(o.titre) + '</b><button class="btn mini fermer" data-m="fermer" aria-label="' + esc(t("fermer")) + '">✕</button></div><div class="modale-corps">' +
       (o.texte ? '<p class="discret" style="margin:0">' + o.texte + "</p>" : "") +
       (o.boutons || []).map(function (b) { return '<button class="btn choix" data-m="choix" data-v="' + esc(b[0]) + '">' + esc(b[1]) + "</button>"; }).join("") +
       (o.champs || []).map(champHTML).join("") + (o.corps || "") + '<div class="err err-global" role="alert"></div></div>' +
       (o.onOk ? '<div class="modale-pied">' + (o.pied || "") + '<button class="btn primaire" data-m="ok">' + esc(o.ok || t("valider")) + "</button>" + (o.sec ? '<button class="btn sec" data-m="sec">' + esc(o.sec.label) + "</button>" : "") + "</div>" : "") + "</div>";
-    document.body.appendChild(el);
+    document.body.appendChild(el); document.documentElement.classList.add("modale-ouverte");   // masque le bouton flottant, bloque le défilement de la page derrière
     function valider() {
       var okb = el.querySelector('[data-m="ok"]'); if (okb && okb.disabled) return;
       var v = lire(o); if (!v) return; if (o.verifier && !(v = o.verifier(el, v))) return;

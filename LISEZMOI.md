@@ -36,6 +36,12 @@ Si l'application est publiée à une adresse web en `https://`, elle peut s'inst
 - Quand une nouvelle version est publiée, un bandeau « Nouvelle version disponible — Recharger » apparaît : tes données ne sont pas touchées.
 - Ouvert directement depuis le disque (double-clic sur `index.html`), l'appli fonctionne comme avant, sans installation.
 
+## Sur téléphone (mise en page mobile)
+- En dessous de 700 px de large, l'en-tête devient une barre fixe (nom · « MAJ » · menu ⋯). « Ajouter un support » est le bouton rond « + » en bas à droite ; « Mouvement » est dans le menu ⋯.
+- La liste des supports devient des cartes : touche une carte pour voir son détail (versé, lignes du portefeuille), touche « ⋯ » pour ses actions.
+- Les fenêtres montent du bas de l'écran ; « Valider » reste toujours visible. Les montants se saisissent avec une virgule ou un point.
+- Les infobulles des graphiques s'affichent en touchant le graphique.
+
 ## Confidentialité
 - Aucune donnée ne quitte ton appareil : pas de serveur, pas de statistiques, pas de police ou de script chargés depuis Internet (le dossier ne contient aucune adresse http(s) : on peut le vérifier avec un script, `outils/verifier_reseau.py`, présent dans la version complète du projet).
 - Les fichiers que tu exportes ne sont pas chiffrés : protège-les comme n'importe quel document financier.

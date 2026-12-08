@@ -4,15 +4,17 @@
   --ep-a:#34D399;--ep-b:#047857;      /* épargne : verts */
   --in-a:#C4B5FD;--in-b:#6D28D9;      /* investissement (crypto inclus) : violets */
   --au-a:#F5B942;--au-b:#B7791F;      /* autre, objectifs, rappel : ambre */
-  --gain:#6EE7B7;--perte:#FB7185;--pat:#10B981;--in-ligne:#C4B5FD;color-scheme:dark;
+  --gain:#6EE7B7;--perte:#FB7185;--au-txt:#F5B942;--pat:#10B981;--in-ligne:#C4B5FD;color-scheme:dark;
   /* Famille « flux » (revenus) : bleu ciel, 6 nuances de la plus claire à la plus foncée */
   --flux-1:#7DD3FC;--flux-2:#5EB9EA;--flux-3:#3FA0D8;--flux-4:#2487C0;--flux-5:#1370A8;--flux-6:#0369A1}
 [data-theme="light"]{
   --bg:#F6F5FB;--carte:#FFFFFF;--bord:#E2DFF0;--txt:#17172A;--txt2:#62627E;
   --ep-a:#34D399;--ep-b:#047857;--in-a:#C4B5FD;--in-b:#6D28D9;
-  --au-a:#D98E04;--au-b:#8A5A00;--gain:#0F9F77;--perte:#E11D48;--pat:#059669;--in-ligne:#6D28D9;color-scheme:light;
+  --au-a:#D98E04;--au-b:#8A5A00;--au-txt:#8A5A00;--gain:#0B7A5C;--perte:#C4143F;--pat:#059669;--in-ligne:#6D28D9;color-scheme:light;
   --flux-1:#0EA5E9;--flux-2:#0B94D2;--flux-3:#0A83BB;--flux-4:#0972A4;--flux-5:#08628D;--flux-6:#075985}
 :root{--rayon:14px}
 /* POUR PASSER LES REVENUS À L'AMBRE : ajoute data-flux="ambre" sur la balise <html> de index.html.
    Cette unique règle remplace toute la famille « flux » ; rien d'autre à modifier. */
 :root[data-flux="ambre"]{--flux-1:var(--au-a);--flux-2:var(--au-a);--flux-3:var(--au-a);--flux-4:var(--au-b);--flux-5:var(--au-b);--flux-6:var(--au-b)}
+
+/* Étape 6B : --au-txt = ambre pour du TEXTE (contraste AA sur fond clair) ; --au-a reste l'ambre des barres et des graphiques. */

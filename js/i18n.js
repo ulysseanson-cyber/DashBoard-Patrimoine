@@ -11,7 +11,7 @@ P.i18n = (function () {
     mouvementBtn: ["+ Mouvement", "+ Transaction"],
     bientot: ["Bientôt", "Coming soon"],
     menu: ["Menu", "Menu"],
-    releve: ["Affichage des centimes", "Cents display"],
+    releve: ["Relevé affiché", "Statement shown"],
     reglages: ["Réglages", "Settings"],
     importer: ["Importer", "Import"],
     objGlobal: ["Objectif global…", "Overall goal…"],
@@ -456,7 +456,18 @@ P.i18n = (function () {
     uO: ["o", "B"],
     uKo: ["Ko", "KB"],
     uMo: ["Mo", "MB"],
-    uGo: ["Go", "GB"]
+    uGo: ["Go", "GB"],
+    /* ---- Étape 6B : mise en page mobile ---- */
+    centimesAria: ["Affichage des centimes", "Cents display"],
+    ajouterAria: ["Ajouter un support", "Add an account"],
+    majCourt: ["MAJ", "UPD"],
+    legendeTitre: ["Légende ({n})", "Legend ({n})"],
+    detailAfficher: ["Afficher le détail de {x}", "Show details for {x}"],
+    detailMasquer: ["Masquer le détail de {x}", "Hide details for {x}"],
+    actionsDe: ["Actions pour {x}", "Actions for {x}"],
+    ligneDe: ["Lignes du portefeuille", "Portfolio lines"],
+    jetonVal: ["Valeur", "Value"],
+    graphiqueAria: ["Graphique : {x}", "Chart: {x}"]
   };
   var I = { langue: "fr", fr: {}, en: {}, T: T };
   Object.keys(T).forEach(function (k) { I.fr[k] = T[k][0]; I.en[k] = T[k][1]; });

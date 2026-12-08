@@ -20,7 +20,10 @@ P.ui = {
     $("banTaux").innerHTML = sansTaux.length ? "<span>" + F.esc(t("tauxManquant", { x: sansTaux.join(", ") })) + '</span> <button class="btn mini" data-act="reglages" data-v="devises">' + F.esc(t("renseigner")) + "</button>" : "";
     var late = C.comptesEnRetard(d, auj), maj = C.derniereMaj(d);   // puce ambre dès qu'un compte « auto » dépasse le délai de rappel
     $("puceMaj").className = "puce" + (late.length ? " alerte" : "");
-    $("puceMaj").textContent = !maj ? "—" : t("majLe") + " " + F.date(maj) + " · " + (t("ilYa") + " " + C.jours(maj, auj) + " " + t("j")).trim() + (late.length ? " · " + late.length + " " + t("comptesRetard") : "");
+    var txtMaj = !maj ? "—" : t("majLe") + " " + F.date(maj) + " · " + (t("ilYa") + " " + C.jours(maj, auj) + " " + t("j")).trim() + (late.length ? " · " + late.length + " " + t("comptesRetard") : "");
+    // Téléphone : la puce se réduit à « ↻ MAJ » (point ambre si un rappel est dû) ; le texte complet reste pour les lecteurs d'écran
+    $("puceMaj").innerHTML = '<span class="puce-ico" aria-hidden="true">↻</span><span class="puce-txt">' + F.esc(txtMaj) + '</span><span class="puce-court" aria-hidden="true">' + F.esc(t("majCourt")) + "</span>" + (late.length ? '<i class="pt-ambre" aria-hidden="true"></i>' : "");
+    $("puceMaj").setAttribute("aria-label", t("majTitre") + " — " + txtMaj);
     if (P.sauvegarde) P.sauvegarde.rendre(E);   // bandeau de rappel de sauvegarde + infos du menu
     if (P.bienvenue) P.bienvenue.rendre(E);     // écran de bienvenue / bandeau « données d'exemple »
     if (P.pwa) P.pwa.rendre();                  // couleur de la barre du navigateur, entrées installer / partager, bandeau de mise à jour
@@ -29,7 +32,7 @@ P.ui = {
     var T = C.totaux(d, s, p.avecMateriel), pv = C.plusValue(d, s), dernier = s === snaps[snaps.length - 1];
     // --- Carte patrimoine brut + objectif épinglé ---
     $("carteBrut").innerHTML = '<div class="discret">' + t("brut") + '</div><div class="gros">' + F.gros(T.patrimoine) + "</div>" + (sansTaux.length ? '<div class="amb" style="font-size:12px">⚠ ' + F.esc(t("totalIncomplet")) + "</div>" : "") +
-      '<label class="discret"><input type="checkbox" data-act="matos"' + (p.avecMateriel ? " checked" : "") + "> " + t("avecMat") + "</label>" +
+      '<label class="discret case-ligne"><input type="checkbox" data-act="matos"' + (p.avecMateriel ? " checked" : "") + "> " + t("avecMat") + "</label>" +
       '<div style="margin-top:12px"><span class="discret">' + t("plusValue") + " </span>" + (pv.pct == null ? "—" : F.delta(F.gros(Math.abs(pv.pv)) + " (" + F.pct(pv.pct) + ")", pv.pv)) + "</div>" + P.ui.objectif(E, auj);
     // --- Répartition en % : barres triées + repère ambre de la cible (la cible ignore la famille « autre ») ---
     var cib = d.repartitionCible || {}, act = C.actifs(d).filter(function (c) { return c.famille !== "autre"; }), aCible = act.some(function (c) { return cib[c.id] != null; });
@@ -50,6 +53,10 @@ P.ui = {
     P.charts.courbe(d, p.debutAffichage, p.avecMateriel, s.date);
     var cam = P.charts.camembert(d, s, p.avecMateriel);
     $("totCam").textContent = F.gros(cam.total);
+    $("legCamTitre").textContent = t("legendeTitre", { n: cam.L.length });
+    // Légende repliable sur téléphone (fermée au départ, le choix de la personne est ensuite conservé) ; toujours ouverte au-delà
+    var lb = $("legCamBloc"); if (!P.mobile.etroit()) lb.open = true; else if (P.ui.legVue !== "palier-0") { lb.open = false; }
+    P.ui.legVue = P.mobile.etroit() ? "palier-0" : "autre";
     $("legCam").innerHTML = cam.L.map(function (l, i) { return '<span class="leg"><i class="dot" style="background:' + cam.K[i] + '"></i>' + F.esc(l) + "</span>"; }).join("");
   },
   // Objectif épinglé (profil.objectifEpingle = "global" | id de compte) : barre ambre, effort mensuel/annuel, rythme réel
@@ -70,6 +77,8 @@ P.ui = {
   },
   // Tableau : une ligne par support (dépliable), valeur, versé, plus-value (investissement) ou évolution (épargne)
   tableau: function (E, s, snaps, dernier) {
+    if (P.mobile.cartes()) { document.getElementById("tableau").innerHTML = ""; return P.ui.cartes(E, s, snaps, dernier); }
+    document.getElementById("cartes").innerHTML = "";
     var d = E.d, F = P.format, t = P.t, m = d.profil.centimes, prev = snaps[snaps.indexOf(s) - 1], h = "", auj = F.aujourdhui(), retard = dernier ? P.calc.comptesEnRetard(d, auj) : [];
     h += "<thead><tr><th>" + t("support") + "</th><th>" + t("valeur") + "</th><th>" + t("verse") + "</th><th>" + t("pvEvol") + "</th><th>" + t("majCol") + "</th><th></th></tr></thead><tbody>";
     // Fine barre ambre d'objectif sous le nom (un clic ouvre l'objectif) et colonne MAJ avec point ambre si rappel
@@ -92,6 +101,45 @@ P.ui = {
       });
     });
     document.getElementById("tableau").innerHTML = h + "</tbody>";
+  },
+  // Téléphone (< 700 px) : le tableau devient une liste de cartes. Une touche sur la carte déplie son détail
+  // (versé, conversion, lignes du portefeuille) ; « ⋯ » ouvre la feuille d'actions du support. Mêmes chiffres que le tableau.
+  deplies: {},
+  icone: function (famille) {
+    var f = { epargne: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18"/>', investissement: '<polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/>', autre: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>' }[famille] || "";
+    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + f + "</svg>";
+  },
+  cartes: function (E, s, snaps, dernier) {
+    var d = E.d, F = P.format, t = P.t, m = d.profil.centimes, prev = snaps[snaps.indexOf(s) - 1], auj = F.aujourdhui(), retard = dernier ? P.calc.comptesEnRetard(d, auj) : [], h = "";
+    s.comptes.forEach(function (e) {
+      var c = P.calc.compte(d, e.id); if (!c) return;
+      var v = P.calc.eur(d, c, e.valeur), L = dernier ? P.calc.lignes(d, c.id) : [], ver = null, fin = "", id = F.esc(c.id), couleur = P.charts.couleur(d, c), ds = P.calc.derniereSaisie(d, c.id, s.date);
+      if (c.famille === "investissement") { var x = P.calc.verseRef(d, c, s.date); ver = F.detail(x, F.devRef, m); fin = F.delta(F.detail(Math.abs(v - x), F.devRef, m) + (x ? " (" + F.pct((v - x) / x * 100) + ")" : ""), v - x); }
+      else if (c.famille === "epargne" && prev) { var q = prev.comptes.find(function (z) { return z.id === c.id; }); if (q) fin = F.delta(F.detail(Math.abs(v - P.calc.eur(d, c, q.valeur)), F.devRef, m), v - P.calc.eur(d, c, q.valeur)); }
+      var etranger = c.devise !== F.devRef, conv = etranger ? (P.calc.versRef(1, c.devise, d.profil) === null ? "≈ ?" : "≈ " + F.gros(v)) : "";
+      var det = "";
+      if (ver != null) det += "<div><span>" + t("verse") + "</span><b>" + ver + "</b></div>";
+      if (etranger) det += "<div><span>" + t("valeur") + " (" + F.esc(F.devRef) + ")</span><b>" + conv + "</b></div>";
+      if (L.length) {
+        var somme = L.reduce(function (a, l) { return a + l.val; }, 0);
+        det += '<div class="sup-lignes-t">' + F.esc(t("ligneDe")) + "</div>" + L.map(function (l) {
+          var w = somme ? l.val / somme * 100 : 0, esp = P.calc.estEspeces(l);
+          return '<div class="sup-lg"><span class="sup-lg-nom">' + F.esc(l.nom) + (l.ticker ? " (" + F.esc(l.ticker) + ")" : "") + "</span><b>" + F.detail(l.val, c.devise, m) + "</b>" +
+            '<span class="discret sup-lg-sous">' + (esp ? "" : t("qte") + " " + l.quantite + (l.pru != null ? " · PRU " + F.detail(l.pru, c.devise, m) : "") + " · " + F.detail(l.cours, c.devise, m) + " · ") + F.part(w) +
+            (l.pv == null ? "" : " · " + F.delta(F.detail(Math.abs(l.pv), c.devise, m) + (l.pru ? " (" + F.pct(l.pv / (l.quantite * l.pru) * 100) + ")" : ""), l.pv)) + "</span></div>";
+        }).join("");
+      }
+      if (L.length && !c.dateCloture) det += '<button class="btn" data-act="lignes" data-id="' + id + '">' + F.esc(t("gererLignes")) + "</button>";
+      var ouvert = !!det && !!P.ui.deplies[c.id], nom = F.esc(c.nom);
+      var sous = F.esc(P.typeLabel(c.type)) + " · " + t("majCol") + " " + (ds ? F.dateCourte(ds) : "—") + (retard.indexOf(c.id) >= 0 ? ' <i class="pt-ambre" title="' + F.esc(t("comptesRetard")) + '"></i>' : "");
+      var tete = '<span class="sup-ico" style="--c:' + couleur + '">' + P.ui.icone(c.famille) + '</span><span class="sup-nom"><b>' + nom + '</b><span class="discret">' + sous + '</span></span><span class="sup-val"><b>' + F.detail(e.valeur, c.devise, m) + "</b>" + (fin ? '<span class="sup-pv">' + fin + "</span>" : "") + "</span>";
+      h += '<div class="sup" data-id="' + id + '"><div class="sup-ligne">' +
+        (det ? '<button class="sup-tete" data-act="plie" data-id="' + id + '" data-nom="' + nom + '" aria-expanded="' + ouvert + '" aria-label="' + F.esc(t(ouvert ? "detailMasquer" : "detailAfficher", { x: c.nom })) + '">' + tete + "</button>" : '<div class="sup-tete">' + tete + "</div>") +
+        (c.dateCloture ? "" : '<button class="btn sup-menu" data-act="cmpt" data-id="' + id + '" aria-label="' + F.esc(t("actionsDe", { x: c.nom })) + '">⋯</button>') + "</div>" +
+        (function () { if (!c.objectif) return ""; var cb = c.objectif.cible, pc = cb ? Math.min(100, v / cb * 100) : 0; return '<div class="objmini" data-act="obj" data-id="' + id + '" title="' + F.esc(t("objectif")) + '"><div class="barre"><i style="width:' + pc + '%"></i></div><span class="discret">' + F.part(pc) + " · " + t("restant").toLowerCase() + " " + F.gros(Math.max(0, cb - v)) + "</span></div>"; })() +
+        (det ? '<div class="sup-det"' + (ouvert ? "" : " hidden") + ">" + det + "</div>" : "") + "</div>";
+    });
+    document.getElementById("cartes").innerHTML = h;
   },
   // Carte « Autre » : matériel / autres supports, puis actifs suivis hors total du relevé
   autre: function (d, s) {

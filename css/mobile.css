@@ -1,0 +1,148 @@
+/* mobile.css — étape 6B : mise en page téléphone / tablette.
+   Trois paliers : ≥ 1100 px = maquette complète · 700–1099 px = deux colonnes · < 700 px = une colonne (téléphone).
+   Ce fichier vient APRÈS components.css : il ne fait que compléter ou corriger pour les petits écrans.
+   Pour changer un seuil, cherchez « 699px » (téléphone) ou « 1099px » (deux colonnes) ci-dessous. */
+
+/* ---------- Valable partout ---------- */
+:focus-visible{outline:2px solid var(--in-ligne);outline-offset:2px}
+.nom:focus-visible{outline-offset:4px}
+.fab{display:none}
+.supports:empty{display:none}
+.graphe canvas{touch-action:pan-y}                 /* un doigt qui glisse verticalement fait défiler la page, pas le graphique */
+.modale-corps,.modale-fond,.bienvenue,.menu{overscroll-behavior:contain}
+.modale-corps{-webkit-overflow-scrolling:touch}
+html.modale-ouverte{overflow:hidden}
+.puce{display:inline-flex;align-items:center;gap:6px}
+.cts{font-size:max(.72em,11px)}
+.puce-court,.puce-ico{display:none}
+.leg-pliable>summary{cursor:pointer}
+.menu{max-height:calc(100vh - 80px);max-height:calc(100dvh - 80px);overflow-y:auto}
+.modale-tete .fermer{min-width:44px;min-height:44px}
+.bienvenue{padding:max(20px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ---------- Écran tactile ou étroit : cibles ≥ 44 px, champs ≥ 16 px (pas de zoom automatique sur iPhone) ---------- */
+@media (max-width:699px),(pointer:coarse){
+  input,select,textarea{font-size:16px}
+  .btn,select,input:not([type=checkbox]):not([type=radio]):not([type=file]),.puce,summary,button.lien,.menu button{min-height:44px}
+  .menu-zone>.btn,.btn.mini,.btn.actif,.bascule .btn,.rv-tabs .btn{min-width:44px;min-height:44px}
+  .bascule,.rv-tabs,.rev-outils,.pastilles{gap:8px}
+  button.lien{display:inline-flex;align-items:center;padding:0 4px}
+  summary{display:flex;align-items:center;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"▸";margin-right:8px;font-size:12px}
+  details[open]>summary::before{content:"▾"}
+  input[type=checkbox]{width:22px;height:22px;flex:none}
+  .case-ligne,.champ label.case{display:flex;align-items:center;gap:10px;min-height:44px}
+  .menu button{display:flex;align-items:center;padding-block:6px}
+  .menu .menu-info{padding-block:10px}
+}
+
+/* ---------- Deux colonnes puis une : barres de répartition empilées (nom + % au-dessus de la barre) ---------- */
+@media (max-width:1099px){
+  .rep{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:14px 0}
+  .rep .barre{grid-column:1/-1;grid-row:2}
+  .rep-nom{font-size:13px}
+  .rep-val{display:flex;gap:8px;align-items:baseline;justify-content:flex-end}
+  .rep-val .discret{order:-1;margin:0;font-size:12px}
+  .rep-val .discret::after{content:" ·"}
+}
+
+/* ---------- ≥ 700 px : l'en-tête reste comme sur ordinateur ---------- */
+@media (min-width:700px){
+  .barre-haut{display:contents}
+  .entete .outils{order:4;margin-left:auto}
+  .menu-zone{order:5}
+  .mobile-seul{display:none}
+  .leg-pliable>summary{display:none}
+}
+
+/* ---------- 700–1099 px : sélecteur de relevé plus court pour que les outils et le menu tiennent sur une ligne ---------- */
+@media (min-width:700px) and (max-width:1099px){#releve{max-width:250px}}
+
+/* ---------- Téléphone : < 700 px, une colonne dans l'ordre de lecture ---------- */
+@media (max-width:699px){
+  .app{padding-top:calc(56px + 14px);padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));gap:14px}
+  .carte{padding:16px}
+  .gros{font-size:clamp(32px,10vw,44px)}
+
+  /* En-tête : barre fixe de 56 px (nom tronqué · puce MAJ · menu) */
+  .entete{display:contents}
+  .barre-haut{position:fixed;top:0;left:0;right:0;z-index:6;height:calc(56px + env(safe-area-inset-top,0px));box-sizing:border-box;display:flex;align-items:center;gap:8px;background:var(--bg);border-bottom:1px solid var(--bord);
+    padding:env(safe-area-inset-top,0px) max(var(--px,14px),env(safe-area-inset-right,0px)) 0 max(var(--px,14px),env(safe-area-inset-left,0px))}
+  .nom{flex:1 1 auto;min-width:0;width:auto;font-size:18px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;min-height:44px}
+  #btnAjout,#btnMvt{display:none}
+  .puce{flex:none;padding:0 12px;font-size:13px}
+  .puce-txt{display:none}.puce-court,.puce-ico{display:inline}
+  .puce .pt-ambre{margin-left:0}
+  .menu-zone{flex:none}
+  .menu-zone>.btn{width:44px;height:44px;padding:0;font-size:22px;line-height:1}
+  .menu-zone>.menu{position:fixed;left:12px;right:12px;top:calc(56px + env(safe-area-inset-top,0px) + 4px);margin:0;min-width:0;max-height:calc(100vh - 56px - 28px - env(safe-area-inset-top,0px));max-height:calc(100dvh - 56px - 28px - env(safe-area-inset-top,0px));overflow-y:auto;z-index:7}
+
+  /* Sélecteurs de l'en-tête : sous la barre, dans le défilement */
+  .outils{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:0;width:100%;max-width:100%}
+  #releve{grid-column:1/-1;flex:none}
+  #centimes{min-width:0}
+
+  /* Bouton « Ajouter un support » flottant */
+  .fab{display:grid;place-items:center;position:fixed;z-index:7;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:56px;height:56px;padding:0;border-radius:50%;border:0;background:var(--in-b);color:#fff;font-size:32px;line-height:1;box-shadow:0 6px 20px rgba(0,0,0,.4);cursor:pointer}
+  .fab:focus-visible{outline-color:var(--txt)}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .bandeau-bas{bottom:calc(132px + env(safe-area-inset-bottom,0px))}
+  #banMaj:not([hidden]) ~ #banSauv{bottom:calc(184px + env(safe-area-inset-bottom,0px))}
+
+  /* Graphiques */
+  .graphe{height:220px}.cam{height:220px}
+  .legende{gap:8px 12px}
+  .leg-pliable{margin-top:8px}
+  .leg-pliable>summary{display:flex;align-items:center;margin-top:4px}
+  .leg-pliable[open]>summary{margin-bottom:4px}
+  .bascule{margin-bottom:12px}
+
+  /* Fenêtres : feuille qui monte du bas (poignée), « Valider » toujours visible en bas, ✕ en haut */
+  .modale-fond{align-items:end;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);grid-template-rows:minmax(0,1fr)}
+  html[style*="--vvh"] .modale-fond{bottom:auto;height:var(--vvh);top:var(--vvt,0px)}
+  .modale,.modale.large{width:100%;height:auto;max-height:100%;border-radius:18px 18px 0 0;border-bottom:0;position:relative;box-shadow:0 -10px 40px rgba(0,0,0,.35)}
+  .modale-tete{padding:20px 16px 8px 20px;border-bottom:0;position:relative;flex:none}
+  .modale-tete::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:99px;background:var(--bord)}
+  .modale-corps{flex:1 1 auto;min-height:0;padding:8px 20px 16px}
+  .modale-pied{flex:none;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));background:var(--carte)}
+  .modale-pied .btn{min-height:48px}
+  .champ input,.champ select,.maj input,.rg-section select,.rg-section input:not([type=checkbox]){min-height:44px}
+  .maj-grille{grid-template-columns:minmax(0,1fr)}
+  .maj-ligne{grid-template-columns:minmax(0,1fr) minmax(110px,40%)}
+}
+html.modale-ouverte .fab,html.clavier .fab{display:none}
+
+/* ---------- Liste des supports : cartes à la place du tableau (< 900 px) ---------- */
+@media (max-width:899px){
+  .defile{display:none}
+  .supports{display:grid;gap:10px}
+  .sup{background:var(--bg);border:1px solid var(--bord);border-radius:12px;padding:4px 6px 10px}
+  .sup-ligne{display:flex;align-items:center;gap:4px}
+  .sup-tete{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ico nom val" "ico sous pv";gap:0 10px;align-items:center;min-height:56px;padding:6px;background:none;border:0;color:inherit;text-align:left;border-radius:10px;font:inherit}
+  button.sup-tete{cursor:pointer}
+  .sup-ico{grid-area:ico;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--c);border:1.5px solid var(--c);background:rgba(127,127,127,.12);background:color-mix(in srgb,var(--c) 16%,transparent)}
+  .sup-nom,.sup-val{display:contents}
+  .sup-nom b{grid-area:nom;overflow-wrap:anywhere;font-weight:650;min-width:0}
+  .sup-nom .discret{grid-area:sous;font-size:12px;min-width:0}
+  .sup-val b{grid-area:val;font-weight:700;justify-self:end;white-space:nowrap}
+  .sup-pv{grid-area:pv;justify-self:end;font-size:12px;white-space:nowrap}
+  button.sup-tete[aria-expanded] .sup-nom .discret::after{content:" ⌄";font-size:14px}
+  button.sup-tete[aria-expanded="true"] .sup-nom .discret::after{content:" ⌃"}
+  .sup-menu{flex:none;width:44px;padding:0;font-size:20px;line-height:1}
+  .sup .objmini{margin:2px 8px 0;max-width:none}
+  .sup-det{margin:8px 8px 0;padding-top:10px;border-top:1px solid var(--bord);display:grid;gap:10px;font-size:13px}
+  .sup-det>div:not(.sup-lg):not(.sup-lignes-t){display:flex;justify-content:space-between;gap:10px}
+  .sup-lignes-t{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--txt2)}
+  .sup-lg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding-bottom:8px;border-bottom:1px dashed var(--bord)}
+  .sup-lg-nom{overflow-wrap:anywhere}.sup-lg-sous{grid-column:1/-1;font-size:12px}
+}
+
+/* ---------- Paysage (téléphone couché) : moins de hauteur disponible ---------- */
+@media (max-height:480px) and (orientation:landscape){
+  .graphe,.cam{height:190px}
+  .modale-tete{padding-top:16px;padding-bottom:4px}
+  .modale-corps{padding-top:4px;padding-bottom:8px}
+  .modale-pied{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+}
