@@ -1,0 +1,122 @@
+/* components.css — cartes, boutons, tableau, barres */
+.carte{background:linear-gradient(145deg,rgba(255,255,255,.018),transparent 70%),var(--carte);border:1px solid var(--bord);border-radius:var(--rayon);padding:20px;min-width:0}
+.entete{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.nom{background:transparent;border:0;border-bottom:1px dashed var(--bord);font-size:20px;font-weight:700;width:min(260px,100%)}
+.outils{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.btn,select,input[type=date]{background:var(--carte);border:1px solid var(--bord);border-radius:10px;padding:7px 12px;cursor:pointer}
+.btn.primaire{background:var(--in-b);border-color:var(--in-b);color:#fff}
+.inactif{opacity:.55;cursor:default}button.puce{background:transparent;font:inherit}
+.puce{border:1px solid var(--bord);border-radius:99px;padding:5px 12px;font-size:12px;color:var(--txt2)}
+.puce.alerte{border-color:var(--au-a);color:var(--au-a)}
+.gros{font-size:clamp(34px,5vw,48px);font-weight:750;letter-spacing:-.04em;line-height:1.1;margin:8px 0}
+.cts{font-size:.72em;color:var(--txt2)}
+.barre{height:7px;border-radius:99px;background:var(--bord);position:relative}
+.barre>i{display:block;height:100%;border-radius:99px}
+.barre>b{position:absolute;top:-3px;width:2px;height:14px;background:var(--txt)}
+.objectif{margin-top:16px;padding-top:16px;border-top:1px solid var(--bord)}
+.objectif .barre>i{background:var(--au-a)}
+.graphe{position:relative;height:250px}
+.bascule{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+.bascule .btn{padding:4px 10px;font-size:12px}.bascule .btn.actif{border-color:var(--in-ligne);color:var(--in-ligne)}
+.rep{display:grid;grid-template-columns:minmax(90px,.7fr) 2fr auto;gap:12px;align-items:center;margin:15px 0}
+.tableau{width:100%;border-collapse:collapse}
+.tableau th{text-align:right;font-size:11px;font-weight:600;color:var(--txt2);padding:8px 6px}
+.tableau th:first-child,.tableau td:first-child{text-align:left}
+.tableau td{padding:10px 6px;border-top:1px solid var(--bord);text-align:right;white-space:nowrap}
+.tableau .sous td{color:var(--txt2);font-size:12px;padding:6px}
+.tableau .sous td:first-child{padding-left:26px}
+.pastille{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+.defile{overflow-x:auto}
+.autre-ligne{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--bord)}
+.rep-nom{font-size:12px}.rep-val{text-align:right;font-size:12px;font-weight:650}.rep-val .discret{font-size:10px;margin-top:3px;font-weight:400}
+.cam{height:230px;display:grid;place-items:center}.centre{position:absolute;text-align:center;pointer-events:none}
+.centre strong{display:block;font-size:20px}.centre span{color:var(--txt2);font-size:10px}
+.legende{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px}.leg{display:flex;align-items:center;gap:6px;color:var(--txt2);font-size:10px}.dot{width:7px;height:7px;border-radius:50%}
+.mini{padding:0 8px}
+.menu-zone{position:relative}.menu{position:absolute;right:0;top:100%;margin-top:6px;background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:6px;display:grid;min-width:240px;z-index:5}
+.menu button{background:none;border:0;text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer}.menu button:hover{background:var(--bord)}
+.modale-fond{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:10}
+.modale{background:var(--carte);border:1px solid var(--bord);border-radius:var(--rayon);width:min(460px,100%);max-height:90vh;display:flex;flex-direction:column}
+.modale-tete{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--bord)}
+.modale-corps{padding:16px 20px;overflow:auto;display:grid;gap:12px;align-content:start}.modale-pied{padding:14px 20px;border-top:1px solid var(--bord)}.modale-pied .btn{width:100%}
+.champ label{display:block;font-size:12px;color:var(--txt2);margin-bottom:4px}
+.champ input,.champ select{width:100%;background:var(--bg);border:1px solid var(--bord);border-radius:10px;padding:9px 12px}
+.err,.warn{font-size:12px}.err{color:var(--perte)}.warn{color:var(--au-a)}.err:empty,.warn:empty{display:none}
+.choix{text-align:left;width:100%;padding:12px 14px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:10px 14px;display:flex;gap:8px;align-items:center;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.35);max-width:calc(100% - 24px)}
+@media(max-width:540px){.modale-fond{padding:0}.modale{width:100%;height:100%;max-height:100%;border-radius:0}.modale-corps{flex:1}}
+button.puce{cursor:pointer}
+.modale.large{width:min(680px,100%)}.modale-pied{display:grid;gap:10px}.modale .sec{color:var(--perte);border-color:var(--perte)}
+.maj h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--txt2);margin:14px 0 6px}
+.maj-compte{border:1px solid var(--bord);border-radius:12px;padding:12px;margin-bottom:10px}
+.maj-tete{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.maj-grille{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.maj-lignes{margin-top:8px}.maj-lignes summary{cursor:pointer;color:var(--txt2);font-size:12px}
+.maj-ligne{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin-top:6px;font-size:12px}
+.maj input{width:100%;background:var(--bg);border:1px solid var(--bord);border-radius:10px;padding:9px 12px}
+.maj-pied{font-size:12px;line-height:1.6;color:var(--txt2)}
+.mini-barre{height:4px;margin:4px 0 0 auto;width:80px}.tableau .sous .discret{font-size:11px}
+.barre>b{background:var(--au-a)}
+.objmini{cursor:pointer;margin-top:6px;max-width:220px}.objmini .barre{height:4px}.objmini .barre>i{background:var(--au-a)}.objmini .discret{font-size:11px}
+.amb{color:var(--au-a)}.bandeau{border:1px solid var(--au-a);color:var(--au-a);border-radius:10px;padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.pt-ambre{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--au-a);margin-left:4px}
+.entete-carte,.obj-tete{display:flex;justify-content:space-between;align-items:center;gap:8px}.entete-carte{margin-bottom:10px}.entete-carte h2{margin:0}
+.pastilles{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.apercu{font-size:12px;color:var(--txt2)}
+.champ label.case{display:flex;gap:8px;align-items:center;color:var(--txt)}.champ input[type=checkbox]{width:auto}
+
+/* ---- Étape 4 : carte Revenus et Détail ---- */
+.rev-outils{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.rev-outils .bascule{margin:0}
+.rev-vide{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--txt2);margin-bottom:8px}
+.rev-nav{display:flex;gap:10px;align-items:center;justify-content:center;margin-bottom:6px}
+.rev-leg{margin-top:8px}.rev-leg summary{cursor:pointer;margin-bottom:6px}.rev-leg .legende{margin-top:6px}
+.rev-sans-mois:empty{display:none}.rev-sans-mois{margin:6px 0 0}
+#carteRev p.discret{margin:8px 0 0}
+button.lien{background:none;border:0;padding:0;color:var(--in-ligne);text-decoration:underline;cursor:pointer;font:inherit}
+.btn:disabled{opacity:.4;cursor:default}
+.rv-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.rv-tabs .btn{padding:4px 10px;font-size:12px}.rv-tabs .btn.actif{border-color:var(--in-ligne);color:var(--in-ligne)}.rv-tabs .mini{margin-left:auto}
+.fboxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0}
+.fbox{border:1px solid var(--bord);border-radius:12px;padding:10px 12px;display:grid;gap:3px;align-content:start}.fbox b{font-size:17px}
+.rev-ligne{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--bord)}
+.rl-montant{font-weight:650;white-space:nowrap}.rl-note{font-style:italic}
+.rev-ligne .menu{min-width:150px}
+@media(max-width:540px){.fboxes{grid-template-columns:minmax(0,1fr)}}
+.fboxes{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+/* ---- Étape 5A : Réglages ---- */
+.reglages{display:grid;gap:18px}.rg-section h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--txt2);margin:0 0 8px}
+.rg-section .champ{margin-bottom:10px}.rg-section select,.rg-section input:not([type=checkbox]){width:100%;background:var(--bg);border:1px solid var(--bord);border-radius:10px;padding:9px 12px}
+.rg-taux{margin-bottom:8px}.rg-taux-ligne{display:grid;grid-template-columns:auto minmax(80px,1fr) auto minmax(120px,.8fr) auto;gap:8px;align-items:center}
+.rg-taux-ligne label{white-space:nowrap}.rg-ajout{display:flex;gap:8px;align-items:center}.rg-ajout select{width:auto;flex:1}
+@media(max-width:540px){.rg-taux-ligne{grid-template-columns:auto minmax(60px,1fr) auto auto}.rg-taux-ligne input[type=date]{grid-column:1 / 4}}
+
+/* ---- Étape 5B : rappel de sauvegarde, infos du menu, bienvenue, récapitulatif d'import ---- */
+.bandeau-bas{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;margin:0;background:var(--carte);z-index:9;max-width:calc(100% - 24px);width:max-content;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.bandeau-bas[hidden],.bandeau[hidden]{display:none}
+.bandeau-bas > span:last-child{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.menu-info{font-size:11px;color:var(--txt2);padding:8px 12px 6px;border-bottom:1px solid var(--bord);margin-bottom:4px}
+.menu button[hidden]{display:none}
+.bienvenue{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;display:grid;place-items:center;padding:20px}
+.bv-boite{width:min(460px,100%);display:grid;gap:12px}
+.bv-boite h1{margin:0;font-size:24px}
+.bv-boite p{margin:0}
+.bv-choix{display:grid;gap:8px;margin-top:6px}
+.bv-choix .btn{width:100%;padding:12px 14px}
+.recap{width:100%;border-collapse:collapse;font-size:13px}
+.recap th,.recap td{padding:6px 8px;border-bottom:1px solid var(--bord);text-align:left;vertical-align:top}
+.recap thead th{color:var(--txt2);font-weight:500;font-size:12px}
+.recap tbody th{font-weight:500;color:var(--txt2);width:38%}
+.recap td{overflow-wrap:anywhere}
+.liste-err{margin:0;padding-left:18px;display:grid;gap:4px;font-size:13px;color:var(--perte);overflow-wrap:anywhere}
+.btn.danger{border-color:var(--perte);color:var(--perte)}
+@media(max-width:540px){.bandeau-bas{width:calc(100% - 24px)}.bandeau-bas{bottom:64px}}
+/* Petit écran : le menu ⋯ occupe la largeur de l'écran (il ne déborde plus à gauche) */
+@media (max-width:640px){.menu-zone>.menu{position:fixed;left:12px;right:12px;top:auto;min-width:0;max-height:70vh;overflow-y:auto}}
+/* Étape 6A : infos Réglages (Stockage, À propos), étapes iPhone, bandeau « Nouvelle version », zones sûres (encoche, barre de geste) */
+.rg-infos{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 8px;font-size:13px}.rg-infos dt{color:var(--txt2)}.rg-infos dd{margin:0;overflow-wrap:anywhere}
+.ios-etapes{margin:0 0 12px;padding-left:20px;display:grid;gap:8px}
+#banMaj:not([hidden]) ~ #banSauv{bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.toast{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.bandeau-bas{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+@media(max-width:540px){.bandeau-bas{bottom:calc(64px + env(safe-area-inset-bottom,0px))}#banMaj:not([hidden]) ~ #banSauv{bottom:calc(116px + env(safe-area-inset-bottom,0px))}}
+/* Petit écran : la fenêtre occupe l'écran et SON CORPS défile (sinon les Réglages dépassaient et « Enregistrer » restait hors d'atteinte) */
+@media(max-width:540px){.modale-fond{grid-template-rows:minmax(0,1fr)}.modale-corps{min-height:0}}

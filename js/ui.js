@@ -1,0 +1,117 @@
+/* ui.js — affichage : transforme l'état E en HTML. Ne modifie jamais les données. */
+P.ui = {
+  // Thème « auto » : suit le réglage du système (prefers-color-scheme)
+  themeEffectif: function (theme) { return theme === "auto" ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : theme; },
+  tout: function (E) {
+    var d = E.d, p = d.profil, F = P.format, C = P.calc, t = P.t, auj = P.format.aujourdhui(), $ = function (id) { return document.getElementById(id); };
+    P.format.devRef = C.deviseRef(p);   // les montants sans devise précisée sont dans la devise de référence
+    document.documentElement.dataset.theme = P.ui.themeEffectif(p.theme);
+    P.i18n.appliquer(p.langue);
+    var snaps = C.snaps(d), s = snaps.find(function (x) { return x.date === E.snap; }) || snaps[snaps.length - 1];
+    // --- En-tête ---
+    if (document.activeElement !== $("nom")) $("nom").value = p.nom;
+    $("centimes").value = p.centimes; $("debut").value = p.debutAffichage;
+    $("btnTheme").textContent = (p.theme === "dark" ? "☾ " : p.theme === "light" ? "☀ " : "◐ ") + t("themeBtn"); $("btnLangue").textContent = t("langBtn");
+    $("releve").innerHTML = snaps.slice().reverse().map(function (x) { return '<option value="' + F.esc(x.date) + '"' + (s && x.date === s.date ? " selected" : "") + ">" + F.date(x.date) + (x.label ? " · " + F.esc(x.label) : "") + "</option>"; }).join("");
+    $("vide").hidden = !!s;
+    // Bandeau ambre : devises utilisées sans taux (les montants concernés comptent pour 0 dans les totaux)
+    var sansTaux = C.devisesSansTaux(p, d);
+    $("banTaux").hidden = !sansTaux.length;
+    $("banTaux").innerHTML = sansTaux.length ? "<span>" + F.esc(t("tauxManquant", { x: sansTaux.join(", ") })) + '</span> <button class="btn mini" data-act="reglages" data-v="devises">' + F.esc(t("renseigner")) + "</button>" : "";
+    var late = C.comptesEnRetard(d, auj), maj = C.derniereMaj(d);   // puce ambre dès qu'un compte « auto » dépasse le délai de rappel
+    $("puceMaj").className = "puce" + (late.length ? " alerte" : "");
+    $("puceMaj").textContent = !maj ? "—" : t("majLe") + " " + F.date(maj) + " · " + (t("ilYa") + " " + C.jours(maj, auj) + " " + t("j")).trim() + (late.length ? " · " + late.length + " " + t("comptesRetard") : "");
+    if (P.sauvegarde) P.sauvegarde.rendre(E);   // bandeau de rappel de sauvegarde + infos du menu
+    if (P.bienvenue) P.bienvenue.rendre(E);     // écran de bienvenue / bandeau « données d'exemple »
+    if (P.pwa) P.pwa.rendre();                  // couleur de la barre du navigateur, entrées installer / partager, bandeau de mise à jour
+    P.revenus.rendre(E);   // carte Revenus (indépendante des relevés)
+    if (!s) return;
+    var T = C.totaux(d, s, p.avecMateriel), pv = C.plusValue(d, s), dernier = s === snaps[snaps.length - 1];
+    // --- Carte patrimoine brut + objectif épinglé ---
+    $("carteBrut").innerHTML = '<div class="discret">' + t("brut") + '</div><div class="gros">' + F.gros(T.patrimoine) + "</div>" + (sansTaux.length ? '<div class="amb" style="font-size:12px">⚠ ' + F.esc(t("totalIncomplet")) + "</div>" : "") +
+      '<label class="discret"><input type="checkbox" data-act="matos"' + (p.avecMateriel ? " checked" : "") + "> " + t("avecMat") + "</label>" +
+      '<div style="margin-top:12px"><span class="discret">' + t("plusValue") + " </span>" + (pv.pct == null ? "—" : F.delta(F.gros(Math.abs(pv.pv)) + " (" + F.pct(pv.pct) + ")", pv.pv)) + "</div>" + P.ui.objectif(E, auj);
+    // --- Répartition en % : barres triées + repère ambre de la cible (la cible ignore la famille « autre ») ---
+    var cib = d.repartitionCible || {}, act = C.actifs(d).filter(function (c) { return c.famille !== "autre"; }), aCible = act.some(function (c) { return cib[c.id] != null; });
+    var parts = [], vals = {};
+    s.comptes.forEach(function (e) { var c = C.compte(d, e.id); if (!c || (c.famille === "autre" && (aCible || !p.avecMateriel))) return; parts.push({ c: c, v: C.eur(d, c, e.valeur) }); });
+    parts.sort(function (x, y) { return y.v - x.v; });
+    parts.forEach(function (x) { vals[x.c.id] = x.v; });
+    var base = aCible ? parts.reduce(function (a, x) { return a + x.v; }, 0) : T.patrimoine, ec = aCible ? C.ecartRepartition(vals, cib) : {};
+    $("sousRep").textContent = aCible ? t("partEp") : "";
+    $("banCible").innerHTML = aCible && (act.some(function (c) { return cib[c.id] == null; }) || Math.abs(act.reduce(function (a, c) { return a + (cib[c.id] || 0); }, 0) - 100) > 0.005) ? '<div class="bandeau">' + t("cibleKo") + ' <button class="btn mini" data-act="cible">' + t("ajuster") + "</button></div>" : "";
+    $("barresPct").innerHTML = parts.map(function (x) {
+      var part = base ? x.v / base * 100 : 0, cible = aCible ? cib[x.c.id] : null, k = ec[x.c.id], tip = "";
+      if (cible != null && k) tip = t("tipCible", { a: F.part(part), c: F.part(cible), e: (k.ecartPoints > 0 ? "+" : "") + k.ecartPoints.toLocaleString(F.loc(), { maximumFractionDigits: 1 }).replace("-", "−"), m: (k.ecartEuros > 0 ? "+" : "") + F.gros(k.ecartEuros).replace("-", "−") });
+      return '<div class="rep" title="' + F.esc(tip) + '"><div class="rep-nom">' + F.esc(x.c.nom) + '</div><div class="barre"><i style="width:' + Math.min(100, part) + "%;background:" + P.charts.couleur(d, x.c) + '"></i>' + (cible != null ? '<b style="left:' + cible + '%"></b>' : "") + '</div><div class="rep-val">' + F.gros(x.v) + '<div class="discret">' + F.part(part) + "</div></div></div>";
+    }).join("");
+    P.ui.tableau(E, s, snaps, dernier);
+    P.ui.autre(d, s);
+    P.charts.courbe(d, p.debutAffichage, p.avecMateriel, s.date);
+    var cam = P.charts.camembert(d, s, p.avecMateriel);
+    $("totCam").textContent = F.gros(cam.total);
+    $("legCam").innerHTML = cam.L.map(function (l, i) { return '<span class="leg"><i class="dot" style="background:' + cam.K[i] + '"></i>' + F.esc(l) + "</span>"; }).join("");
+  },
+  // Objectif épinglé (profil.objectifEpingle = "global" | id de compte) : barre ambre, effort mensuel/annuel, rythme réel
+  objectif: function (E, auj) {
+    var d = E.d, p = d.profil, F = P.format, t = P.t, C = P.calc, ref = C.refObjectif(d, p.objectifEpingle), r;
+    if (!ref) return '<div class="objectif"><button class="btn" data-act="obj" data-id="global">' + t("definirObj") + "</button></div>";
+    var o = ref.o, id = F.esc(ref.id), tete = '<div class="objectif"><div class="obj-tete"><b>' + F.esc(ref.nom) + '</b><button class="btn mini" data-act="obj" data-id="' + id + '" aria-label="' + F.esc(t("modifierObjectif")) + '">✎</button></div>';
+    try { r = C.objectif({ cible: o.cible, valeur: ref.valeur, mode: o.mode, echeance: o.echeance, mensuel: o.mensuel, aujourdhui: auj }); } catch (e) { return tete + '<div class="amb">' + F.esc(t(e.message)) + "</div></div>"; }
+    var reel = C.rythmeReel(C.mouvementsRef(d), ref.ids, auj, C.ouvertures(d)), st = C.statutRythme(reel, r.mensuel, r.atteint), mens = p.affichageEffort !== "annuel";
+    var cle = { "atteint": "atteint", "en avance": "avance", "dans le rythme": "rythme", "en retard": "retard" }[st], sym = { atteint: "✓", avance: "▲", rythme: "●", retard: "▼" }[cle], cls = { avance: "gain", retard: "amb" }[cle] || "";
+    var h = tete + '<div class="discret">' + F.gros(ref.valeur) + " / " + F.gros(o.cible) + '</div><div class="barre" style="margin:8px 0"><i style="width:' + r.progression * 100 + '%"></i></div>';
+    if (r.atteint) return h + '<div class="gain">' + t("objAtteint") + "</div></div>";
+    h += '<div class="discret">' + t("restant") + " " + F.gros(r.restant) + " · <b>" + (mens ? F.gros(r.mensuel) + " " + t("parMois") : F.gros(r.annuel) + " " + t("parAn")) + "</b>" +
+      ' <span class="bascule" style="display:inline-flex;margin:0 0 0 6px"><button class="btn' + (mens ? " actif" : "") + '" data-act="effort" data-v="mensuel">' + t("mensuel") + '</button><button class="btn' + (mens ? "" : " actif") + '" data-act="effort" data-v="annuel">' + t("annuel") + "</button></span></div>" +
+      '<div class="discret">' + t("estime") + " " + F.date(r.dateAtteinte) + "</div>";
+    if (r.echeanceDepassee) h += '<div class="amb">' + t("echDepassee") + ' <button class="btn mini" data-act="obj" data-id="' + id + '">' + t("nouvelleDate") + "</button></div>";
+    return h + '<div class="' + cls + '" style="margin-top:8px">' + t("tonRythme") + " : " + F.gros(reel) + " " + t("parMois") + " · " + sym + " " + t(cle) + '</div><div class="discret" style="font-size:11px">' + t("horsPerf") + "</div></div>";
+  },
+  // Tableau : une ligne par support (dépliable), valeur, versé, plus-value (investissement) ou évolution (épargne)
+  tableau: function (E, s, snaps, dernier) {
+    var d = E.d, F = P.format, t = P.t, m = d.profil.centimes, prev = snaps[snaps.indexOf(s) - 1], h = "", auj = F.aujourdhui(), retard = dernier ? P.calc.comptesEnRetard(d, auj) : [];
+    h += "<thead><tr><th>" + t("support") + "</th><th>" + t("valeur") + "</th><th>" + t("verse") + "</th><th>" + t("pvEvol") + "</th><th>" + t("majCol") + "</th><th></th></tr></thead><tbody>";
+    // Fine barre ambre d'objectif sous le nom (un clic ouvre l'objectif) et colonne MAJ avec point ambre si rappel
+    function objMini(c, e) { if (!c.objectif) return ""; var val = P.calc.eur(d, c, e.valeur), cb = c.objectif.cible, pc = cb ? Math.min(100, val / cb * 100) : 0; return '<div class="objmini" data-act="obj" data-id="' + F.esc(c.id) + '" title="' + F.esc(t("objectif")) + '"><div class="barre"><i style="width:' + pc + '%"></i></div><span class="discret">' + F.part(pc) + " · " + t("restant").toLowerCase() + " " + F.gros(Math.max(0, cb - val)) + "</span></div>"; }
+    function majCell(c) { var ds = P.calc.derniereSaisie(d, c.id, s.date); return (ds ? F.dateCourte(ds) : "—") + (retard.indexOf(c.id) >= 0 ? ' <i class="pt-ambre" title="' + t("comptesRetard") + '"></i>' : ""); }
+    s.comptes.forEach(function (e) {
+      var c = P.calc.compte(d, e.id); if (!c) return;
+      var v = P.calc.eur(d, c, e.valeur), L = dernier ? P.calc.lignes(d, c.id) : [], ver = "—", fin = "—";
+      if (c.famille === "investissement") { var x = P.calc.verseRef(d, c, s.date); ver = F.detail(x, F.devRef, m); fin = F.delta(F.detail(Math.abs(v - x), F.devRef, m) + (x ? " (" + F.pct((v - x) / x * 100) + ")" : ""), v - x); }
+      else if (c.famille === "epargne" && prev) { var q = prev.comptes.find(function (z) { return z.id === c.id; }); if (q) fin = F.delta(F.detail(Math.abs(v - P.calc.eur(d, c, q.valeur)), F.devRef, m), v - P.calc.eur(d, c, q.valeur)); }
+      h += '<tr><td>' + (L.length ? '<button class="btn" style="padding:0 7px;margin-right:6px" data-act="plie" data-id="' + F.esc(c.id) + '">⌄</button>' : "") + '<i class="pastille" style="background:' + P.charts.couleur(d, c) + '"></i>' + F.esc(c.nom) + ' <span class="discret">' + F.esc(P.typeLabel(c.type)) + "</span>" + objMini(c, e) + "</td><td>" +
+        F.detail(e.valeur, c.devise, m) + (c.devise !== F.devRef ? '<div class="discret">' + (P.calc.versRef(1, c.devise, d.profil) === null ? "≈ ?" : "≈ " + F.gros(v)) + "</div>" : "") + "</td><td>" + ver + "</td><td>" + fin + "</td><td>" + majCell(c) + "</td><td>" + (c.dateCloture ? "" : (c.famille === "investissement" && dernier ? '<button class="btn mini" data-act="lignes" data-id="' + F.esc(c.id) + '">' + F.esc(t("gererLignes")) + '</button> ' : "") + '<button class="btn mini" data-act="cmpt" data-id="' + F.esc(c.id) + '" aria-label="' + F.esc(t("actions")) + '">⋯</button>') + "</td></tr>";
+      var somme = L.reduce(function (x, l) { return x + l.val; }, 0);
+      L.forEach(function (l) {
+        var w = somme ? l.val / somme * 100 : 0, esp = P.calc.estEspeces(l);   // poids dans le compte : la somme fait 100 %
+        h += '<tr class="sous" data-parent="' + F.esc(c.id) + '" hidden><td>↳ ' + F.esc(l.nom) + (l.ticker ? " (" + F.esc(l.ticker) + ")" : "") +
+          (esp ? "" : '<div class="discret">' + t("qte") + " " + l.quantite + (l.pru != null ? " · PRU " + F.detail(l.pru, c.devise, m) : "") + " · " + F.detail(l.cours, c.devise, m) + "</div>") + "</td><td>" + F.detail(l.val, c.devise, m) +
+          "</td><td>" + F.part(w) + '<div class="barre mini-barre"><i style="width:' + w + "%;background:" + P.charts.couleur(d, c) + '"></i></div></td><td>' +
+          (l.pv == null ? "—" : F.delta(F.detail(Math.abs(l.pv), c.devise, m) + (l.pru ? " (" + F.pct(l.pv / (l.quantite * l.pru) * 100) + ")" : ""), l.pv)) + "</td><td></td><td></td></tr>";
+      });
+    });
+    document.getElementById("tableau").innerHTML = h + "</tbody>";
+  },
+  // Carte « Autre » : matériel / autres supports, puis actifs suivis hors total du relevé
+  autre: function (d, s) {
+    var F = P.format, t = P.t, h = "<h2>" + t("autre") + "</h2>";
+    s.comptes.forEach(function (e) {
+      var c = P.calc.compte(d, e.id); if (!c || c.famille !== "autre") return;
+      var v = P.calc.eur(d, c, e.valeur), ec = c.prixAchat != null ? e.valeur - c.prixAchat : null;
+      h += '<div class="autre-ligne"><span>' + F.esc(c.nom) + ' <span class="discret">' + F.esc(P.typeLabel(c.type)) + "</span>" +
+        (ec == null ? "" : '<div class="discret">' + t("depuisAchat") + " " + F.delta(F.gros(Math.abs(ec), c.devise) + (c.prixAchat ? " (" + F.pct(ec / c.prixAchat * 100) + ")" : ""), ec) + "</div>") + "</span><b>" + F.gros(v) + "</b></div>";
+    });
+    (s.horsTotal || []).forEach(function (x, i) { h += (i ? "" : '<p class="discret" style="margin:14px 0 0">' + t("horsTotal") + "</p>") + '<div class="autre-ligne"><span>' + F.esc(x.nom) + '<div class="discret">' + F.esc(x.details || "") + "</div></span><b>" + F.gros(x.valeur, x.devise) + "</b></div>"; });
+    document.getElementById("carteAutre").innerHTML = h;
+  },
+  // Bandeau « Enregistré · Annuler » pendant 8 secondes
+  // bouton = { txt, act } pour remplacer « Annuler » (ex. « Restaurer l'état précédent »)
+  toast: function (msg, annulable, bouton) {
+    var el = document.getElementById("toast"), b = el.querySelector("button"); el.querySelector("span").textContent = msg + (annulable ? " · " : "");
+    if (bouton) { b.removeAttribute("data-i18n"); b.textContent = bouton.txt; b.dataset.act = bouton.act; }
+    else { b.setAttribute("data-i18n", "annulerBtn"); b.textContent = P.t("annulerBtn"); b.dataset.act = "annuler"; }
+    b.hidden = !annulable; el.hidden = false;
+    clearTimeout(P.ui.minuteur); P.ui.minuteur = setTimeout(function () { el.hidden = true; }, 8000);
+  }
+};

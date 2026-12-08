@@ -1,0 +1,192 @@
+/* calc.js — tous les calculs (aucun affichage). Les montants sont convertis en EUR au taux fixe du profil. */
+P.calc = {
+  snaps: function (d) { return d.snapshots.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }); },
+  compte: function (d, id) { return d.comptes.find(function (c) { return c.id === id; }); },
+  // Conversion d'un montant d'un compte vers la devise de référence (taux manquant → 0, signalé par devisesSansTaux)
+  eur: function (d, c, v) { return P.calc.versRef(v, c ? c.devise : null, d.profil) || 0; },
+  /* ---- Devises (étape 5A) : profil.deviseRef + profil.taux = { CODE : valeur d'1 unité exprimée en devise de référence } ---- */
+  deviseRef: function (profil) { return (profil && profil.deviseRef) || "EUR"; },
+  // montant si devise = devise de référence, sinon montant × taux ; null si le taux manque.
+  // (ancienne forme tolérée : 3e argument = nombre = taux AUD → EUR)
+  versRef: function (montant, devise, profil) {
+    if (typeof profil === "number") profil = { deviseRef: "EUR", taux: { AUD: profil } };
+    if (!devise || devise === P.calc.deviseRef(profil)) return montant;
+    var t = profil && profil.taux ? profil.taux[devise] : null;
+    return typeof t === "number" && isFinite(t) && t > 0 ? montant * t : null;
+  },
+  // Codes des devises présentes dans les comptes, les revenus et les actifs suivis hors total
+  devisesUtilisees: function (etat) {
+    var u = {};
+    (etat.comptes || []).forEach(function (c) { if (c.devise) u[c.devise] = 1; });
+    (etat.revenus || []).forEach(function (r) { if (r.devise) u[r.devise] = 1; });
+    (etat.snapshots || []).forEach(function (s) { (s.horsTotal || []).forEach(function (x) { if (x.devise) u[x.devise] = 1; }); });
+    return Object.keys(u).sort();
+  },
+  // Devises utilisées (hors référence) dont le taux est absent ou invalide
+  devisesSansTaux: function (profil, etat) {
+    return P.calc.devisesUtilisees(etat).filter(function (c) { return c !== P.calc.deviseRef(profil) && P.calc.versRef(1, c, profil) === null; });
+  },
+  // Liste des devises à renseigner : taux ≤ 0 ou non fini, ou taux absent pour une devise utilisée (liste vide = tout est valide)
+  validerTaux: function (profil, devisesUtilisees) {
+    var ref = P.calc.deviseRef(profil), taux = profil.taux || {}, liste = [];
+    Object.keys(taux).forEach(function (c) { if (c !== ref && !(typeof taux[c] === "number" && isFinite(taux[c]) && taux[c] > 0)) liste.push(c); });
+    (devisesUtilisees || []).forEach(function (c) { if (c !== ref && liste.indexOf(c) < 0 && !(typeof taux[c] === "number" && isFinite(taux[c]) && taux[c] > 0)) liste.push(c); });
+    return liste;
+  },
+  // Total versé d'un compte (mouvements en devise du compte) converti en devise de référence
+  verseRef: function (d, c, date) { return P.calc.versRef(P.calc.verse(d, c.id, date), c.devise, d.profil) || 0; },
+  // Mouvements convertis en devise de référence (pour le rythme réel des objectifs)
+  mouvementsRef: function (d) { return d.mouvements.map(function (m) { var c = P.calc.compte(d, m.compteId); return Object.assign({}, m, { montant: P.calc.versRef(m.montant, c ? c.devise : null, d.profil) || 0 }); }); },
+  // Totaux par famille d'un relevé ; sans matériel, la famille « autre » sort du patrimoine
+  totaux: function (d, s, avecMat) {
+    var t = { epargne: 0, investissement: 0, autre: 0 };
+    s.comptes.forEach(function (e) { var c = P.calc.compte(d, e.id); if (c) t[c.famille] += P.calc.eur(d, c, e.valeur); });
+    t.patrimoine = t.epargne + t.investissement + (avecMat ? t.autre : 0);
+    return t;
+  },
+  // Total versé = somme des mouvements signés (retrait négatif), jusqu'à la date du relevé (id absent = tous les comptes)
+  verse: function (d, id, date) {
+    return d.mouvements.reduce(function (s, m) {
+      if ((id && m.compteId !== id) || (date && m.date > date)) return s;
+      return s + m.montant;
+    }, 0);
+  },
+  // Plus-value : famille investissement uniquement (valeur − total versé)
+  plusValue: function (d, s) {
+    var v = 0, ver = 0;
+    s.comptes.forEach(function (e) { var c = P.calc.compte(d, e.id);
+      if (c && c.famille === "investissement") { v += P.calc.eur(d, c, e.valeur); ver += P.calc.verseRef(d, c, s.date); } });
+    return { pv: v - ver, verse: ver, pct: ver ? (v - ver) / ver * 100 : null };
+  },
+  // Lignes d'un compte : si le cours manque, cours = valeur / quantité ; PV = qté×cours − qté×PRU
+  lignes: function (d, id) {
+    return d.lignes.filter(function (l) { return l.compteId === id; }).map(function (l) {
+      var cours = l.cours != null ? l.cours : (l.quantite ? (l.valeur || 0) / l.quantite : 0), val = l.quantite * cours;
+      return Object.assign({}, l, { cours: cours, val: val, pv: l.pru != null ? val - l.quantite * l.pru : null });
+    });
+  },
+  // Comptes actifs = non clôturés ET présents dans le dernier relevé (un ancien compte remplacé, comme l'agrégat « Livrets », n'en fait pas partie)
+  actifs: function (d) { var s = P.calc.snaps(d).pop(); return d.comptes.filter(function (c) { return !c.dateCloture && s && s.comptes.some(function (e) { return e.id === c.id; }); }); },
+  estEspeces: function (l) { return !!l.especes || /^(esp[èe]ces|cash)/i.test(l.nom || ""); },
+  sommeLignes: function (d, id) { return P.calc.lignes(d, id).reduce(function (s, l) { return s + l.val; }, 0); },
+  /* ---- Étape 3 : fonctions pures. Aucun arrondi ici (arrondi à l'affichage seulement). ---- */
+  jours: function (a, b) { var t = function (i) { var p = i.split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }; return Math.round((t(b) - t(a)) / 864e5); },   // nombre de jours de a à b
+  ajouterMois: function (iso, n) {
+    var p = iso.split("-").map(Number), m0 = p[1] - 1 + n, y = p[0] + Math.floor(m0 / 12), m = ((m0 % 12) + 12) % 12, j = Math.min(p[2], new Date(Date.UTC(y, m + 1, 0)).getUTCDate());
+    return y + "-" + ("0" + (m + 1)).slice(-2) + "-" + ("0" + j).slice(-2);
+  },
+  // Mois calendaires jusqu'à l'échéance (minimum 1), +1 si le jour de l'échéance dépasse celui d'aujourd'hui
+  moisRestants: function (aujourdhui, echeance) {
+    var a = aujourdhui.split("-").map(Number), e = echeance.split("-").map(Number), n = Math.max(1, (e[0] - a[0]) * 12 + e[1] - a[1]);
+    return e[2] > a[2] ? n + 1 : n;
+  },
+  objectif: function (o) {
+    var restant = Math.max(0, o.cible - o.valeur), r = { restant: restant, atteint: restant === 0, progression: o.cible > 0 ? Math.min(1, o.valeur / o.cible) : 1, echeanceDepassee: false };
+    if (o.mode === "mensuel") {
+      if (!(o.mensuel > 0)) throw new Error("err_mensuel_nul");   // clé de texte (traduite à l'affichage)
+      r.mensuel = o.mensuel; r.mois = Math.ceil(restant / o.mensuel); r.dateAtteinte = P.calc.ajouterMois(o.aujourdhui, r.mois);
+    } else {
+      r.mois = P.calc.moisRestants(o.aujourdhui, o.echeance); r.mensuel = restant / r.mois; r.dateAtteinte = o.echeance; r.echeanceDepassee = o.echeance < o.aujourdhui && !r.atteint;
+    }
+    r.annuel = r.mensuel * 12; return r;
+  },
+  // Versements nets des 90 derniers jours / 3 (mouvements déjà signés). Compte ouvert depuis moins de 3 mois : / mois écoulés (min. 1)
+  rythmeReel: function (mouvements, ids, aujourdhui, ouvertures) {
+    var s = 0, div = 3;
+    mouvements.forEach(function (m) { var j = P.calc.jours(m.date, aujourdhui); if (ids.indexOf(m.compteId) >= 0 && j >= 0 && j <= 90) s += m.montant; });
+    var ops = ouvertures ? ids.map(function (id) { return ouvertures[id]; }).filter(Boolean).sort() : [];
+    if (ops.length && ops.length === ids.length && P.calc.jours(ops[0], aujourdhui) < 90) { var a = ops[0].split("-").map(Number), b = aujourdhui.split("-").map(Number); div = Math.max(1, (b[0] - a[0]) * 12 + b[1] - a[1]); }
+    return s / div;
+  },
+  statutRythme: function (reel, necessaire, atteint) { return atteint ? "atteint" : reel * 10 >= necessaire * 11 ? "en avance" : reel * 10 >= necessaire * 9 ? "dans le rythme" : "en retard"; },
+  // valeurs {id: €}, cibles {id: %} → par compte : part actuelle, cible, écart en points et en € (négatif = sous-pondéré)
+  ecartRepartition: function (valeurs, cibles) {
+    var total = Object.keys(valeurs).reduce(function (a, k) { return a + valeurs[k]; }, 0), r = {};
+    Object.keys(valeurs).forEach(function (k) { var part = total ? valeurs[k] / total * 100 : 0, c = cibles[k]; r[k] = { partActuelle: part, cible: c == null ? null : c, ecartPoints: c == null ? 0 : part - c, ecartEuros: c == null ? 0 : valeurs[k] - c / 100 * total }; });
+    return r;
+  },
+  /* ---- Fonctions liées aux données (rappel, objectif épinglé) ---- */
+  rappelDe: function (c) { return c.rappel || (c.famille === "autre" ? "jamais" : "auto"); },
+  ouvertures: function (d) { var o = {}; d.comptes.forEach(function (c) { if (c.dateOuverture) o[c.id] = c.dateOuverture; }); return o; },
+  derniereSaisie: function (d, id, jusquA) { var r = null; d.snapshots.forEach(function (s) { if ((s.saisis || []).indexOf(id) >= 0 && (!jusquA || s.date <= jusquA) && (!r || s.date > r)) r = s.date; }); return r; },
+  derniereMaj: function (d) { var r = null; d.snapshots.forEach(function (s) { if ((s.saisis || []).length && (!r || s.date > r)) r = s.date; }); return r; },
+  comptesEnRetard: function (d, aujourdhui) {
+    if (!d.profil.rappelJours) return [];
+    return P.calc.actifs(d).filter(function (c) { var ds = P.calc.derniereSaisie(d, c.id); return P.calc.rappelDe(c) === "auto" && (!ds || P.calc.jours(ds, aujourdhui) > d.profil.rappelJours); }).map(function (c) { return c.id; });
+  },
+  valeurPerimetre: function (d, perimetre) {
+    var s = P.calc.snaps(d).pop(); if (!s) return 0;
+    return s.comptes.reduce(function (a, e) { var c = P.calc.compte(d, e.id); return c && (perimetre !== "financier" || c.famille !== "autre") ? a + P.calc.eur(d, c, e.valeur) : a; }, 0);
+  },
+  // Objectif épinglé : { id, o, nom, valeur, ids } ou null
+  refObjectif: function (d, ep) {
+    if (!ep) return null;
+    if (ep === "global") {
+      var o = d.objectif; if (!o) return null; var fin = o.perimetre === "financier";
+      return { id: "global", o: o, nom: P.t(fin ? "patFinNom" : "patTotalNom"), valeur: P.calc.valeurPerimetre(d, o.perimetre),
+        ids: P.calc.actifs(d).filter(function (c) { return !fin || c.famille !== "autre"; }).map(function (c) { return c.id; }) };
+    }
+    var c = P.calc.compte(d, ep); if (!c || !c.objectif || c.dateCloture) return null;
+    var dv = P.store.derniereValeur(d, ep);
+    return { id: ep, o: c.objectif, nom: c.nom, valeur: dv ? P.calc.eur(d, c, dv.valeur) : 0, ids: [ep] };
+  },
+  /* ---- Étape 4 : revenus. Fonctions pures : l'année courante et le taux sont passés en paramètre, aucun arrondi. ---- */
+  // Années affichées : de min(année courante − 2, plus ancienne saisie) à max(année courante, plus récente saisie), sans trou
+  plageAnnees: function (revenus, anneeCourante) {
+    var an = (revenus || []).map(function (r) { return r.annee; }), deb = Math.min.apply(null, an.concat(anneeCourante - 2)), fin = Math.max.apply(null, an.concat(anneeCourante)), r = [];
+    for (var a = deb; a <= fin; a++) r.push(a);
+    return r;
+  },
+  // Les options peuvent porter { profil } (forme actuelle) ou { taux } (ancienne forme : taux AUD → EUR)
+  profilDe: function (o) { return o.profil || { deviseRef: "EUR", taux: { AUD: o.taux } }; },
+  // mode « converti » : tout en devise de référence (taux manquant → 0) ; sinon seulement les lignes de cette devise, montant d'origine
+  revenuDansMode: function (r, mode, profil) {
+    if (mode === "converti") return P.calc.versRef(r.montant, r.devise, profil) || 0;
+    return r.devise === mode ? r.montant : null;      // null = ligne ignorée dans ce mode
+  },
+  // Ajoute une ligne à un cumul { total, parSource, origine: {source: {EUR, AUD}}, parDevise: {EUR, AUD} }
+  _cumul: function (c, r, v) {
+    c.total += v; c.parSource[r.source] = (c.parSource[r.source] || 0) + v;
+    var o = c.origine[r.source] = c.origine[r.source] || {}; o[r.devise] = (o[r.devise] || 0) + r.montant; c.parDevise[r.devise] = (c.parDevise[r.devise] || 0) + r.montant;
+  },
+  _vide: function () { return { total: 0, parSource: {}, origine: {}, parDevise: {} }; },
+  // → { 2025: { total, parSource, origine, parDevise, enCours }, … } pour chaque année demandée
+  revenusParAnnee: function (revenus, o) {
+    var res = {};
+    (o.annees || []).forEach(function (a) { res[a] = P.calc._vide(); res[a].enCours = a === o.anneeCourante; });
+    (revenus || []).forEach(function (r) { var c = res[r.annee], v = P.calc.revenuDansMode(r, o.mode, P.calc.profilDe(o)); if (c && v != null) P.calc._cumul(c, r, v); });
+    return res;
+  },
+  // → { mois: [12 entrées { mois, total, parSource, origine, parDevise }], nonVentile: total des lignes de l'année sans mois }
+  revenusParMois: function (revenus, annee, o) {
+    var mois = [], nonVentile = 0, i;
+    for (i = 1; i <= 12; i++) { var m = P.calc._vide(); m.mois = i; mois.push(m); }
+    (revenus || []).forEach(function (r) {
+      if (r.annee !== annee) return;
+      var v = P.calc.revenuDansMode(r, o.mode, P.calc.profilDe(o)); if (v == null) return;
+      if (r.mois >= 1 && r.mois <= 12) P.calc._cumul(mois[r.mois - 1], r, v); else nonVentile += v;
+    });
+    return { mois: mois, nonVentile: nonVentile };
+  },
+  // (actuel − précédent) / précédent ; null si le précédent est absent ou nul
+  variation: function (actuel, precedent) { return precedent == null || precedent === 0 ? null : (actuel - precedent) / precedent; },
+  // Renvoie null si la ligne est valide, sinon le code de l'erreur (le texte est dans i18n : rvE_<code>)
+  validerRevenu: function (r, anneeCourante, moisCourant) {
+    if (!(typeof r.montant === "number" && isFinite(r.montant) && r.montant > 0)) return "montant";
+    if (!P.config.devise(r.devise)) return "devise";
+    if (!(Number.isInteger(r.annee) && r.annee >= 2000)) return "annee";
+    if (r.annee > anneeCourante) return "anneeFuture";
+    if (r.mois != null) {
+      if (!(Number.isInteger(r.mois) && r.mois >= 1 && r.mois <= 12)) return "mois";
+      if (r.annee === anneeCourante && moisCourant != null && r.mois > moisCourant) return "moisFutur";
+    }
+    return null;
+  },
+  // Sources classées par total converti décroissant (sert à donner une couleur stable à chaque source)
+  ordreSources: function (revenus, profil) {
+    var t = {}; (revenus || []).forEach(function (r) { t[r.source] = (t[r.source] || 0) + (P.calc.versRef(r.montant, r.devise, profil) || 0); });
+    return Object.keys(t).sort(function (a, b) { return t[b] - t[a] || (a < b ? -1 : 1); });
+  }
+
+};
+P.calc.versEUR = P.calc.versRef;   // alias : aucun ancien appel n'est cassé

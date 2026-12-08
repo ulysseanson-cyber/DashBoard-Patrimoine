@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Patrimoine</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0B0B12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F6F5FB" media="(prefers-color-scheme: light)">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Patrimoine">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="css/tokens.css"><link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<main class="app">
+  <header class="entete">
+    <input id="nom" class="nom" data-act="nom" data-i18n-ph="nomProfil" data-i18n-aria="nomProfil">
+    <button class="btn primaire" id="btnAjout" data-act="ajout" data-i18n="ajouter"></button>
+    <button class="btn" id="btnMvt" data-act="mouv" data-i18n="mouvementBtn"></button>
+    <button class="puce" id="puceMaj" data-act="maj" data-i18n-title="majTitre"></button>
+    <div class="outils">
+      <select id="releve" data-act="releve" data-i18n-aria="releve"></select>
+      <select id="centimes" data-act="centimes"><option value="masques" data-i18n="cMasques"></option><option value="petits" data-i18n="cPetits"></option><option value="visibles" data-i18n="cVisibles"></option></select>
+      <button class="btn" data-act="theme" id="btnTheme"></button>
+      <button class="btn" data-act="langue" id="btnLangue"></button>
+      <div class="menu-zone"><button class="btn" data-act="menu" aria-haspopup="true" data-i18n-aria="menu">⋯</button>
+        <div class="menu" id="menu" hidden><button data-act="reglages" data-i18n="reglages"></button><div class="menu-info" id="menuSauv"></div><button data-act="export" data-i18n="exporter"></button><button data-act="partager" id="btnPartager" data-i18n="partagerSauv" hidden></button><button data-act="exportCsv" data-i18n="exporterCsv"></button><button data-act="import" data-i18n="importer"></button><button data-act="restaurer" id="btnRestaurer" data-i18n="restaurerPrec" hidden></button><button data-act="obj" data-id="global" data-i18n="objGlobal"></button><button data-act="rappel" data-i18n="rappelMenu"></button><button data-act="reset" data-i18n="reset"></button><button data-act="nouveau" data-i18n="nouveauProfil"></button><button data-act="installer" id="btnInstaller" data-i18n="installer" hidden></button><button data-act="installerIos" id="btnInstallerIos" data-i18n="installerIos" hidden></button></div></div>
+      <input type="file" id="fichier" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <div class="bandeau" id="banTaux" hidden></div>
+  <div class="bandeau" id="banExemple" hidden></div>
+  <p class="carte discret" id="vide" hidden data-i18n="vide"></p>
+  <section class="ligne">
+    <article class="carte" id="carteBrut"></article>
+    <article class="carte" id="carteRev">
+      <h2 data-i18n="rvTitre"></h2>
+      <div class="rev-outils" id="revOutils"></div>
+      <div class="rev-vide" id="revVide" hidden></div>
+      <div class="rev-nav" id="revNav" hidden></div>
+      <div class="graphe"><canvas id="gRevenus"></canvas></div>
+      <p class="discret rev-sans-mois" id="revNoteMois"></p>
+      <details class="rev-leg" id="revLeg" hidden><summary class="discret" id="revLegTitre"></summary><div class="legende" id="revLegListe"></div></details>
+      <p class="discret" id="revTaux"></p>
+      <p class="discret" id="revNote"></p>
+    </article>
+  </section>
+  <section class="carte"><div class="bascule"><h2 style="margin:0" data-i18n="evolution"></h2><span class="discret" data-i18n="depuis"></span><input type="date" id="debut" data-act="debut"></div><div class="graphe"><canvas id="gCourbe"></canvas></div></section>
+  <section class="ligne">
+    <article class="carte"><h2 data-i18n="repEuros"></h2><div class="graphe cam"><canvas id="gCamembert"></canvas><div class="centre"><strong id="totCam"></strong><span data-i18n="totalGlobal"></span></div></div><div class="legende" id="legCam"></div></article>
+    <article class="carte"><div class="entete-carte"><h2 data-i18n="repPct"></h2><button class="btn mini" data-act="cible" data-i18n="definirCible"></button></div><p class="discret" id="sousRep" style="margin:-6px 0 10px"></p><div id="banCible"></div><div id="barresPct"></div><p class="discret" data-i18n="reperCible"></p></article>
+  </section>
+  <section class="carte"><h2 data-i18n="detail"></h2><div class="defile"><table class="tableau" id="tableau"></table></div></section>
+  <section class="carte" id="carteAutre"></section>
+</main>
+<div class="bandeau bandeau-bas" id="banMaj" hidden role="status"></div>
+<div class="bandeau bandeau-bas" id="banSauv" hidden role="status"></div>
+<div class="toast" id="toast" hidden role="status"><span></span><button class="btn mini" data-act="annuler" data-i18n="annulerBtn"></button></div>
+<!-- Ordre important : chaque fichier s'appuie sur les précédents. Aucun module ES. -->
+<script src="lib/chart.umd.min.js"></script>
+<script src="js/version.js"></script><script src="js/config.js"></script><script src="js/i18n.js"></script><script src="js/format.js"></script>
+<script src="data/exemple.js" onerror="void 0"></script><script src="js/store.js"></script><script src="js/calc.js"></script><script src="js/charts.js"></script>
+<script src="js/ui.js"></script><script src="js/modales.js"></script><script src="js/lignes.js"></script><script src="js/maj.js"></script><script src="js/objectifs.js"></script><script src="js/cible.js"></script><script src="js/rappel.js"></script><script src="js/reglages.js"></script><script src="js/validation.js"></script><script src="js/sauvegarde.js"></script><script src="js/csv.js"></script><script src="js/bienvenue.js"></script><script src="js/pwa.js"></script><script src="js/revenus.js"></script><script src="js/modales-revenus.js"></script><script src="js/app.js"></script>
+</body>
+</html>
