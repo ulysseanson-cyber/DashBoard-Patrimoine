@@ -36,7 +36,7 @@ P.ui = {
     if (!s) return;
     var per = C.perimetre(p), T = C.totaux(d, s), pv = C.plusValue(d, s), dernier = s === snaps[snaps.length - 1];
     // --- Carte patrimoine brut + objectif épinglé ---
-    $("carteBrut").innerHTML = '<div class="discret">' + t("brut") + '</div><div class="gros">' + F.gros(T.patrimoine) + "</div>" + (sansTaux.length ? '<div class="amb" style="font-size:12px">⚠ ' + F.esc(t("totalIncomplet")) + "</div>" : "") +
+    $("carteBrut").innerHTML = '<div class="discret">' + t("brut") + '</div><div class="gros">' + F.gros(T.patrimoine) + '</div><div class="discret sous-brut">' + F.esc(t(per.autre ? "sousBrutAvec" : "sousBrutHors")) + "</div>" + (sansTaux.length ? '<div class="amb" style="font-size:12px">⚠ ' + F.esc(t("totalIncomplet")) + "</div>" : "") +
       '<label class="discret case-ligne"><input type="checkbox" data-act="matos"' + (per.autre ? " checked" : "") + "> " + t("avecMat") + "</label>" +
       '<div style="margin-top:12px"' + P.ui.tipTaux(d, s) + '><span class="discret">' + t("plusValue") + " </span>" + (pv.pct == null ? "—" : F.delta(F.gros(Math.abs(pv.pv)) + " (" + F.pct(pv.pct) + ")", pv.pv)) + "</div>" + P.ui.objectif(E, auj);
     // --- Répartition en % : barres triées + repère ambre de la cible (la cible ignore la famille « autre ») ---
@@ -74,11 +74,23 @@ P.ui = {
     var cle = { "atteint": "atteint", "en avance": "avance", "dans le rythme": "rythme", "en retard": "retard" }[st], sym = { atteint: "✓", avance: "▲", rythme: "●", retard: "▼" }[cle], cls = { avance: "gain", retard: "amb" }[cle] || "";
     var h = tete + '<div class="discret">' + F.gros(ref.valeur) + " / " + F.gros(o.cible) + '</div><div class="barre" style="margin:8px 0"><i style="width:' + r.progression * 100 + '%"></i></div>';
     if (r.atteint) return h + '<div class="gain">' + t("objAtteint") + "</div></div>";
-    h += '<div class="discret">' + t("restant") + " " + F.gros(r.restant) + " · <b>" + (mens ? F.gros(r.mensuel) + " " + t("parMois") : F.gros(r.annuel) + " " + t("parAn")) + "</b>" +
-      ' <span class="bascule" style="display:inline-flex;margin:0 0 0 6px"><button class="btn' + (mens ? " actif" : "") + '" data-act="effort" data-v="mensuel">' + t("mensuel") + '</button><button class="btn' + (mens ? "" : " actif") + '" data-act="effort" data-v="annuel">' + t("annuel") + "</button></span></div>" +
-      '<div class="discret">' + t("estime") + " " + F.date(r.dateAtteinte) + "</div>";
+    // 7F : mode « échéance » → affichage selon le temps restant ; mode « mensuel » → affichage historique
+    var ech = o.mode === "echeance", pr = ech ? C.presentationObjectif({ objectif: r, jours: C.jours(auj, o.echeance), rythmeReel: reel, aujourdhui: auj }) : null;
+    if (pr && pr.bascule !== "active") mens = true;   // le choix mémorisé (profil.affichageEffort) ne s'applique que quand l'annuel est actif
+    if (pr && pr.type === "unique") {
+      var nj = pr.jours === 0 ? t("objAujourdhui") : pr.jours === 1 ? t("objDansJour") : t("objDansJours", { n: pr.jours });
+      h += '<div class="discret">' + F.esc(t("objResteUnique", { r: F.gros(r.restant), d: F.date(o.echeance), j: nj })) + "</div>" +
+        (pr.semaine != null ? '<div class="discret"><b>' + F.esc(t("objParSemaine", { y: F.gros(pr.semaine) })) + "</b></div>" : "");
+    } else {
+      var bas = !pr || pr.bascule === "masquee" ? "" : ' <span class="bascule" style="display:inline-flex;margin:0 0 0 6px"><button class="btn' + (mens ? " actif" : "") + '" data-act="effort" data-v="mensuel">' + t("mensuel") + '</button><button class="btn' + (mens ? "" : " actif") + '" data-act="effort" data-v="annuel"' + (pr.bascule === "desactivee" ? ' disabled title="' + F.esc(t("annuelIndispo")) + '"' : "") + ">" + t("annuel") + "</button></span>";
+      h += '<div class="discret">' + t("restant") + " " + F.gros(r.restant) + " · <b>" + (mens ? F.gros(r.mensuel) + " " + t("parMois") : F.gros(r.annuel) + " " + t("parAn")) + "</b>" + (pr ? bas : ' <span class="bascule" style="display:inline-flex;margin:0 0 0 6px"><button class="btn' + (mens ? " actif" : "") + '" data-act="effort" data-v="mensuel">' + t("mensuel") + '</button><button class="btn' + (mens ? "" : " actif") + '" data-act="effort" data-v="annuel">' + t("annuel") + "</button></span>") + "</div>";
+    }
+    if (pr) {
+      h += '<div class="discret">' + F.esc(t("objEcheanceLigne", { d: F.date(o.echeance) })) + "</div>" +
+        '<div class="discret">' + F.esc(pr.rythme.actif ? t("objRythmeDate", { x: F.gros(reel), d: F.date(pr.rythme.date) }) : t("objRythmeNon", { x: F.gros(reel) })) + "</div>";
+    } else h += '<div class="discret">' + t("estime") + " " + F.date(r.dateAtteinte) + "</div>";
     if (r.echeanceDepassee) h += '<div class="amb">' + t("echDepassee") + ' <button class="btn mini" data-act="obj" data-id="' + id + '">' + t("nouvelleDate") + "</button></div>";
-    return h + '<div class="' + cls + '" style="margin-top:8px">' + t("tonRythme") + " : " + F.gros(reel) + " " + t("parMois") + " · " + sym + " " + t(cle) + '</div><div class="discret" style="font-size:11px">' + t("horsPerf") + "</div></div>";
+    return h + '<div class="' + cls + '" style="margin-top:8px">' + t("tonRythme") + " : " + (pr ? "" : F.gros(reel) + " " + t("parMois") + " · ") + sym + " " + t(cle) + '</div><div class="discret" style="font-size:11px">' + t("horsPerf") + "</div></div>";
   },
   /* ---- 7D : supports suivis à part, biens personnels, regroupement par famille ---- */
   pastilleHors: function (c) { return c.horsTotal ? ' <span class="pastille-hors" title="' + P.format.esc(c.motifHorsTotal || P.t("suiviApart")) + '">' + P.format.esc(P.t("pastilleHors")) + "</span>" : ""; },

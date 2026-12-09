@@ -31,6 +31,13 @@ One **“Update”** sheet does everything: a support's new value, a deposit / w
 - Total paid in and gain for a foreign-currency account are **estimates**: they depend on the fixed rate you enter. A banner warns you when a rate in use is over 60 days old.
 - Data from an earlier version is migrated automatically (the old “outside total” lines become real accounts, nothing is lost).
 
+## Global goal, deadline display, sharing and in-app browsers (v1.0.5)
+- **Global goal independent of the view**: in “Global goal”, tick what the goal counts (*Savings*, *Investments*, *Personal belongings*). Card title: “Goal — Complete wealth” (three boxes) or “Goal — Savings + Investments”, etc. The value and the bar **never** change when you tick or untick “with personal belongings”: that box only changes the “Gross wealth” amount (the grey subtitle says “with” or “excluding personal belongings”). Accounts tracked separately are never counted.
+- **Display by deadline**: with 31 days or less, the app writes “X left to raise by DD/MM/YYYY (in N days)” and, from 7 days, “≈ Y / week” (no Monthly | Yearly switch). Between 1 and 12 months: monthly pace, Yearly button greyed out. At 12 months or more: the Monthly | Yearly switch is active. A line “At your current pace (X/month): reached around …” (or “goal not reached” when the pace is 0) replaces the old “Reached around” date.
+- **Share the backup** (phone): ⋯ menu → *Share the backup*. If sharing is refused, the file is downloaded instead with a message and expandable “technical details”; closing the share sheet shows nothing.
+- **Another app's browser** (Instagram, Facebook, TikTok, Snapchat, LinkedIn, Line, WeChat, Messenger): a banner warns that installing and remembering your data may not work, with “Copy link”. Open the link in Safari (iPhone) or Chrome (Android). A confirmation is asked before the first data entry.
+- Data from an earlier version is migrated automatically (format 6: the global goal's scope becomes a choice of families).
+
 ## Backup and restore
 - Menu **⋯ → Export (JSON backup)**: downloads a `patrimoine_YYYY-MM-DD_HHMM.json` file (with a checksum). Keep it somewhere safe (USB stick, personal cloud).
 - Menu **⋯ → Import**: pick the file. The app checks it, shows a **summary** (profile, number of accounts, period, wealth…) compared with your current data, then asks you to confirm. **Import replaces everything** (no merge).

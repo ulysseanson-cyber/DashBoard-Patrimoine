@@ -1,4 +1,4 @@
-/* fusion.js — fusion de données entre appareils (étape 7A, schemaVersion 4).
+/* fusion.js — fusion de données entre appareils (étape 7A ; format courant : voir P.config.schemaVersion).
    Fonctions PURES : aucune dépendance au DOM, aucun accès au stockage, aucune requête réseau. Les seules lectures « de contexte »
    sont P.t / P.format (libellés lisibles) et P.config (nombre de nuances) quand ils existent.
 
@@ -130,6 +130,16 @@ P.fusion = (function () {
       });
     });
     e.snapshots.forEach(function (s) { delete s.horsTotal; });
+    return e;
+  }
+
+  /* Migration v5 → v6 (7F) : le périmètre de l'objectif global devient { epargne, investissement, autre } et ne dépend plus de profil.perimetre.
+     "total" → les trois à vrai ; "financier" → autre à faux ; absent → les trois à vrai. Déjà un objet : seulement normalisé. Idempotente. */
+  function migrerV6(e) {
+    var o = e.objectif; if (!o || typeof o !== "object") return e;
+    var p = o.perimetre;
+    if (p && typeof p === "object") o.perimetre = { epargne: p.epargne !== false, investissement: p.investissement !== false, autre: p.autre !== false };
+    else o.perimetre = { epargne: true, investissement: true, autre: p !== "financier" };
     return e;
   }
 
@@ -387,7 +397,7 @@ P.fusion = (function () {
       var k = t.type + "|" + (t.cle != null ? t.cle : t.id), v = vivants[k]; return !(v && ms(v) > ms(t)) && Date.parse(now) - ms(t) < DEUX_ANS;
     }).map(copie);
 
-    var resultat = { schemaVersion: Math.max(A.schemaVersion || 0, 5), profil: final.profil, comptes: comptes, lignes: res.lignes, snapshots: snapshots, mouvements: res.mouvements, revenus: res.revenus, objectif: final.objectif, repartitionCible: final.repartitionCible, supprimes: supprimes };
+    var resultat = { schemaVersion: Math.max(A.schemaVersion || 0, 6), profil: final.profil, comptes: comptes, lignes: res.lignes, snapshots: snapshots, mouvements: res.mouvements, revenus: res.revenus, objectif: final.objectif, repartitionCible: final.repartitionCible, supprimes: supprimes };
     Object.keys(A).forEach(function (k) { if (!(k in resultat)) resultat[k] = A[k]; });   // champs inconnus de cette version : conservés tels quels
 
     // 6. Éléments listés (rien n'est silencieux) et libellés lisibles
@@ -438,6 +448,6 @@ P.fusion = (function () {
     return sortie;
   }
 
-  return { fusionner: fusionner, estampiller: estampiller, assurerIds: assurerIds, migrerV4: migrerV4, migrerV5: migrerV5, remplirPar: remplirPar, nouvelAppareilId: nouvelAppareilId, nouvelId: nouvelId, nomAppareil: nomAppareil,
+  return { fusionner: fusionner, estampiller: estampiller, assurerIds: assurerIds, migrerV4: migrerV4, migrerV5: migrerV5, migrerV6: migrerV6, remplirPar: remplirPar, nouvelAppareilId: nouvelAppareilId, nouvelId: nouvelId, nomAppareil: nomAppareil,
     contenu: contenu, canon: canon, sousObjets: sousObjets, hash: hash, DEUX_ANS: DEUX_ANS };
 })();

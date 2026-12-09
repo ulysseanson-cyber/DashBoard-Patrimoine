@@ -25,7 +25,9 @@ P.store = {
     // 7A : identifiant d'appareil, ids stables, maj / par / maj_incertaine sur chaque enregistrement, supprimes[] (voir fusion.js)
     { de: 3, vers: 4, fn: function (e) { P.fusion.migrerV4(e); } },
     // 7D : périmètre par famille, supports « suivi à part » (horsTotal), valeurAchat (voir fusion.js)
-    { de: 4, vers: 5, fn: function (e) { P.fusion.migrerV5(e); } }
+    { de: 4, vers: 5, fn: function (e) { P.fusion.migrerV5(e); } },
+    // 7F : périmètre propre à l'objectif global (voir fusion.js)
+    { de: 5, vers: 6, fn: function (e) { P.fusion.migrerV6(e); } }
   ],
   // Amène un état à la version courante. Version supérieure : refusée. Un état déjà à jour n'est pas modifié (idempotent).
   migrer: function (etat) {
@@ -43,6 +45,7 @@ P.store = {
     var per = o.profil.perimetre && typeof o.profil.perimetre === "object" ? o.profil.perimetre : {};   // 7D : périmètre par famille (immobilier : toujours faux)
     o.profil.perimetre = { epargne: per.epargne !== false, investissement: per.investissement !== false, autre: per.autre != null ? !!per.autre : !!v.profil.perimetre.autre, immobilier: false };
     delete o.profil.avecMateriel;
+    P.fusion.migrerV6(o);   // un objectif global resté à l'ancienne forme (texte) est normalisé
     o.snapshots.forEach(function (s) { delete s.horsTotal; });
     if (!Array.isArray(o.supprimes)) o.supprimes = [];
     if (!o.profil.donneesMaj || typeof o.profil.donneesMaj !== "object") o.profil.donneesMaj = {};

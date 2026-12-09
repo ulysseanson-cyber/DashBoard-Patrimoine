@@ -31,6 +31,13 @@ Une seule feuille **« Mettre à jour »** sert à tout : nouvelle valeur d'un s
 - Le total versé et la plus-value d'un support en devise étrangère sont des **estimations** : elles dépendent du taux fixe que tu renseignes. Un bandeau te prévient quand un taux utilisé a plus de 60 jours.
 - Les données d'une version antérieure sont migrées automatiquement (les lignes « hors total » deviennent de vrais supports, rien n'est perdu).
 
+## Objectif global, échéance, partage et navigateurs intégrés (v1.0.5)
+- **Objectif global indépendant de la vue** : dans « Objectif global », coche ce que l'objectif compte (*Épargne*, *Placements*, *Biens personnels*). Titre de la carte : « Objectif — Patrimoine complet » (trois cases) ou « Objectif — Épargne + Placements », etc. La valeur et la barre ne bougent **jamais** quand tu coches ou décoches « avec biens personnels » : cette case ne change que le montant de « Patrimoine brut » (le sous-titre gris indique « avec » ou « hors biens personnels »). Les supports « suivi à part » ne sont jamais comptés.
+- **Affichage selon l'échéance** : à 31 jours ou moins, l'appli écrit « Reste X € à réunir d'ici le JJ/MM/AAAA (dans N jours) » et, à partir de 7 jours, « ≈ Y € / semaine » (pas de bascule Mensuel | Annuel). Entre 1 et 12 mois : cadence mensuelle, bouton Annuel grisé. À 12 mois ou plus : bascule Mensuel | Annuel active. Une ligne « À ton rythme actuel (X €/mois) : atteint vers … » (ou « objectif non atteint » si le rythme est de 0) remplace l'ancienne date « Atteint vers ».
+- **Partager la sauvegarde** (téléphone) : menu ⋯ → *Partager la sauvegarde*. Si le partage est refusé, le fichier est téléchargé à la place avec un message et des « détails techniques » dépliables ; refermer la feuille de partage n'affiche rien.
+- **Navigateur d'une autre appli** (Instagram, Facebook, TikTok, Snapchat, LinkedIn, Line, WeChat, Messenger) : un bandeau prévient que l'installation et la mémoire des données peuvent ne pas fonctionner, avec « Copier le lien ». Ouvre le lien dans Safari (iPhone) ou Chrome (Android). Une confirmation est demandée avant la première saisie.
+- Les données d'une version antérieure sont migrées automatiquement (format 6 : le périmètre de l'objectif global devient un choix de familles).
+
 ## Sauvegarder et restaurer
 - Menu **⋯ → Exporter (sauvegarde JSON)** : télécharge un fichier `patrimoine_AAAA-MM-JJ_HHMM.json` (avec une somme de contrôle). Garde-le dans un endroit sûr (clé USB, cloud perso).
 - Menu **⋯ → Importer** : choisis le fichier. L'application contrôle le fichier, te montre un **récapitulatif** (profil, nombre de supports, période, patrimoine…) comparé à tes données actuelles, puis te demande de confirmer. **L'import remplace tout** (pas de fusion).

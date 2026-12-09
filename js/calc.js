@@ -143,6 +143,23 @@ P.calc = {
     }
     r.annuel = r.mensuel * 12; return r;
   },
+  /* 7F : présentation d'un objectif en mode « échéance » selon le temps restant. Fonction PURE (aucun accès aux données, aucun arrondi).
+     entrée : { objectif: résultat de objectif(), jours: jours entre aujourd'hui et l'échéance, rythmeReel: €/mois, aujourdhui?: "AAAA-MM-JJ" (pour la date au rythme actuel) }
+     sortie : { type: "unique" (≤ 31 j) | "mensuel" | "depassee" (jours ≤ 0, objectif non atteint),
+                bascule: "masquee" | "desactivee" (< 12 mois) | "active" (≥ 365 j),
+                jours, restant, mois, mensuel, annuel, semaine (≈ €/semaine si type unique et jours ≥ 7, sinon null),
+                rythme: { actif: rythme > 0, montant, mois (arrondi sup. de restant ÷ rythme) , date (si aujourdhui fourni) } } */
+  presentationObjectif: function (a) {
+    var r = a.objectif, j = a.jours, reel = a.rythmeReel || 0, type, bascule;
+    if (j <= 0 && !r.atteint) { type = "depassee"; bascule = "masquee"; }
+    else if (j <= 31) { type = "unique"; bascule = "masquee"; }
+    else if (j < 365) { type = "mensuel"; bascule = "desactivee"; }
+    else { type = "mensuel"; bascule = "active"; }
+    var rythme = { actif: reel > 0, montant: reel, mois: null, date: null };
+    if (reel > 0) { rythme.mois = Math.ceil(r.restant / reel); if (a.aujourdhui) rythme.date = P.calc.ajouterMois(a.aujourdhui, rythme.mois); }
+    return { type: type, bascule: bascule, jours: j, restant: r.restant, mois: r.mois, mensuel: r.mensuel, annuel: r.annuel,
+      semaine: type === "unique" && j >= 7 ? r.restant / (j / 7) : null, rythme: rythme };
+  },
   // Versements nets des 90 derniers jours / 3 (mouvements déjà signés). Compte ouvert depuis moins de 3 mois : / mois écoulés (min. 1)
   rythmeReel: function (mouvements, ids, aujourdhui, ouvertures) {
     var s = 0, div = 3;
@@ -167,18 +184,34 @@ P.calc = {
     if (!d.profil.rappelJours) return [];
     return P.calc.actifs(d).filter(function (c) { var ds = P.calc.derniereSaisie(d, c.id); return P.calc.rappelDe(c) === "auto" && (!ds || P.calc.jours(ds, aujourdhui) > d.profil.rappelJours); }).map(function (c) { return c.id; });
   },
+  /* 7F : le périmètre d'un OBJECTIF est propre à l'objectif : { epargne, investissement, autre } (booléens).
+     Il ne lit JAMAIS profil.perimetre (réglage d'affichage). Anciennes formes : "total" → les trois ; "financier" → autre faux ; absent → les trois.
+     Un support « suivi à part » n'est jamais compté. */
+  perimetreObjectif: function (o) {
+    var p = o && o.perimetre;
+    if (p && typeof p === "object") return { epargne: p.epargne !== false, investissement: p.investissement !== false, autre: p.autre !== false };
+    return { epargne: true, investissement: true, autre: p !== "financier" };
+  },
+  // Famille(s) d'un périmètre d'objectif, dans l'ordre d'affichage
+  famillesObjectif: function (per) { return ["epargne", "investissement", "autre"].filter(function (f) { return per[f] === true; }); },
+  // Valeur (devise de référence) des supports du dernier relevé dans le périmètre d'objectif donné (objet, ou ancienne forme texte)
   valeurPerimetre: function (d, perimetre) {
     var s = P.calc.snaps(d).pop(); if (!s) return 0;
-    var per = P.calc.perimetre(d.profil);   // « total » suit le périmètre par famille ; « financier » ne compte jamais la famille « autre » ; un support hors total n'est jamais compté
-    return s.comptes.reduce(function (a, e) { var c = P.calc.compte(d, e.id); return c && P.calc.dansTotal(c, per) && (perimetre !== "financier" || c.famille !== "autre") ? a + P.calc.eur(d, c, e.valeur) : a; }, 0);
+    var per = P.calc.perimetreObjectif({ perimetre: perimetre });
+    return s.comptes.reduce(function (a, e) { var c = P.calc.compte(d, e.id); return c && P.calc.dansTotal(c, per) ? a + P.calc.eur(d, c, e.valeur) : a; }, 0);
+  },
+  // « Objectif — Patrimoine complet » (trois familles) sinon « Objectif — Épargne + Placements », etc.
+  titreObjectif: function (per) {
+    var f = P.calc.famillesObjectif(per);
+    return P.t("objTitre", { x: f.length === 3 ? P.t("patComplet") : f.map(function (k) { return P.t("fam_" + k); }).join(" + ") });
   },
   // Objectif épinglé : { id, o, nom, valeur, ids } ou null
   refObjectif: function (d, ep) {
     if (!ep) return null;
     if (ep === "global") {
-      var o = d.objectif; if (!o) return null; var fin = o.perimetre === "financier";
-      return { id: "global", o: o, nom: P.t(fin ? "patFinNom" : "patTotalNom"), valeur: P.calc.valeurPerimetre(d, o.perimetre),
-        ids: P.calc.actifsTotal(d, fin).map(function (c) { return c.id; }) };
+      var o = d.objectif; if (!o) return null; var per = P.calc.perimetreObjectif(o);
+      return { id: "global", o: o, nom: P.calc.titreObjectif(per), valeur: P.calc.valeurPerimetre(d, per),
+        ids: P.calc.actifs(d).filter(function (c) { return P.calc.dansTotal(c, per); }).map(function (c) { return c.id; }) };
     }
     var c = P.calc.compte(d, ep); if (!c || !c.objectif || c.dateCloture) return null;
     var dv = P.store.derniereValeur(d, ep);

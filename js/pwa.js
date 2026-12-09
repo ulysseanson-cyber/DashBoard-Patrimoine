@@ -102,22 +102,14 @@ P.pwa = (function () {
     try { ev.prompt(); } catch (e) {}
   }
   function comment() {
-    P.modales.ouvrir({ titre: t("iosTitre"), corps: '<ol class="ios-etapes"><li>' + esc(t("iosE1")) + "</li><li>" + esc(t("iosE2")) + "</li><li>" + esc(t("iosE3")) + "</li></ol>" +
+    P.modales.ouvrir({ titre: t("iosTitre"), corps: '<p>' + esc(t("iosResume")) + '</p><ol class="ios-etapes"><li>' + esc(t("iosE1")) + "</li><li>" + esc(t("iosE2")) + "</li><li>" + esc(t("iosE3")) + "</li></ol>" +
       '<p class="bandeau" style="display:block">' + esc(t("iosMemoire")) + "</p>" });
   }
 
   // ---------- Partage de la sauvegarde (feuille de partage du téléphone) ----------
-  function peutPartager() {
-    try { if (!navigator.share || !navigator.canShare) return false; return !!navigator.canShare({ files: [new File(["{}"], "patrimoine.json", { type: "application/json" })] }); } catch (e) { return false; }
-  }
-  function partager(E) {
-    var maintenant = new Date(), iso = maintenant.toISOString();
-    try {
-      var f = new File([P.sauvegarde.texteExport(E.d, iso)], P.sauvegarde.nomFichier(maintenant), { type: "application/json" });
-      navigator.share({ files: [f], title: t("partagerTitre") }).then(function () { P.sauvegarde.marquer(E, iso); })
-        .catch(function (e) { if (!e || e.name !== "AbortError") P.ui.toast(t("partageEchec"), false); });
-    } catch (e) { P.ui.toast(t("partageEchec"), false); }
-  }
+  // 7F : tout le partage est dans js/partage.js (fichier préparé à l'ouverture du menu, share() appelé de façon synchrone au clic)
+  function peutPartager() { return !!(P.partage && P.partage.peutPartager()); }
+  function partager(E) { if (P.partage) P.partage.partager(E); }
 
   // ---------- Affichage : couleur de la barre du navigateur, entrées du menu, bandeau de mise à jour ----------
   function couleurTheme() {
@@ -129,10 +121,12 @@ P.pwa = (function () {
   function rendre() {
     couleurTheme();
     var inst = installee(), a = document.getElementById("btnInstaller"), b = document.getElementById("btnInstallerIos"), c = document.getElementById("btnPartager");
-    if (a) a.hidden = inst || !etat.invite;                                   // seulement si le navigateur propose l'installation
-    if (b) b.hidden = inst || !iosSafari() || !swPossible();                  // iPhone / iPad : explication « Sur l'écran d'accueil »
+    var integre = !!(P.navigateur && P.navigateur.courant().integre);          // 7F : navigateur d'une autre appli → ni Installer ni Partager
+    if (a) a.hidden = integre || inst || !etat.invite;                        // seulement si le navigateur propose l'installation
+    if (b) b.hidden = integre || inst || !iosSafari() || !swPossible();       // iPhone / iPad : explication « Sur l'écran d'accueil »
     if (c) c.hidden = !peutPartager();
     rendreMaj();
+    if (P.navigateur) P.navigateur.rendre();
   }
   function init() { enregistrer(); rendre(); }
 

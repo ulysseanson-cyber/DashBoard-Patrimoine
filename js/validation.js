@@ -125,7 +125,7 @@ P.valid = (function () {
     });
 
     // --- Objectif et répartition cible ---
-    if (e.objectif != null) { if (!objet(e.objectif)) ajouter("objectif", "vObjet"); else num("objectif.cible", e.objectif.cible, true); }
+    if (e.objectif != null) { if (!objet(e.objectif)) ajouter("objectif", "vObjet"); else { num("objectif.cible", e.objectif.cible, true); var pe = e.objectif.perimetre; if (pe != null && typeof pe !== "string" && !objet(pe)) ajouter("objectif.perimetre", "vObjet"); } }
     if (e.repartitionCible != null) {
       if (!objet(e.repartitionCible)) ajouter("repartitionCible", "vObjet");
       else Object.keys(e.repartitionCible).forEach(function (k) { num("repartitionCible." + k, e.repartitionCible[k], true); });

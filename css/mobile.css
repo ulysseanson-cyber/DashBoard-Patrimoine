@@ -120,14 +120,14 @@ html.modale-ouverte .fab,html.clavier .fab{display:none}
   .supports{display:grid;gap:10px}
   .sup{background:var(--bg);border:1px solid var(--bord);border-radius:12px;padding:4px 6px 10px}
   .sup-ligne{display:flex;align-items:center;gap:4px}
-  .sup-tete{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ico nom val" "ico sous pv";gap:0 10px;align-items:center;min-height:56px;padding:6px;background:none;border:0;color:inherit;text-align:left;border-radius:10px;font:inherit}
+  .sup-tete{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ico nom nom" "ico sous val" "ico pv pv";gap:0 10px;align-items:center;min-height:56px;padding:6px;background:none;border:0;color:inherit;text-align:left;border-radius:10px;font:inherit}
   button.sup-tete{cursor:pointer}
   .sup-ico{grid-area:ico;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--c);border:1.5px solid var(--c);background:rgba(127,127,127,.12);background:color-mix(in srgb,var(--c) 16%,transparent)}
   .sup-nom,.sup-val{display:contents}
   .sup-nom b{grid-area:nom;overflow-wrap:anywhere;font-weight:650;min-width:0}
   .sup-nom .discret{grid-area:sous;font-size:12px;min-width:0}
   .sup-val b{grid-area:val;font-weight:700;justify-self:end;white-space:nowrap}
-  .sup-pv{grid-area:pv;justify-self:end;font-size:12px;white-space:nowrap}
+  .sup-pv{grid-area:pv;justify-self:end;font-size:12px;white-space:normal;text-align:right}
   button.sup-tete[aria-expanded] .sup-nom .discret::after{content:" ⌄";font-size:14px}
   button.sup-tete[aria-expanded="true"] .sup-nom .discret::after{content:" ⌃"}
   .sup-menu{flex:none;width:44px;padding:0;font-size:20px;line-height:1}

@@ -68,7 +68,7 @@ P.bienvenue = (function () {
     if (!el) { el = document.createElement("div"); el.id = "bienvenue"; el.className = "bienvenue"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
     el.setAttribute("aria-label", t("bvTitre"));
     var champ = function (lib, html) { return '<div class="champ"><label>' + esc(lib) + "</label>" + html + "</div>"; };
-    el.innerHTML = '<div class="bv-boite"><h1>' + esc(t("bvTitre")) + '</h1><p class="discret">' + esc(t("bvTexte")) + "</p>" +
+    el.innerHTML = '<div class="bv-boite">' + (P.navigateur ? P.navigateur.bandeauHtml() : "") + '<h1>' + esc(t("bvTitre")) + '</h1><p class="discret">' + esc(t("bvTexte")) + "</p>" +
       champ(t("nom"), '<input data-b-champ="nom" value="' + esc(p.nom) + '" autocomplete="off" placeholder="' + esc(t("nomProfil")) + '">') +
       champ(t("langue"), sel("langue", [["fr", "Français"], ["en", "English"]], p.langue)) +
       champ(t("theme"), sel("theme", [["dark", t("themeSombre")], ["light", t("themeClair")], ["auto", t("themeAuto")]], p.theme)) +
@@ -109,7 +109,7 @@ P.bienvenue = (function () {
     }
   }
   function init(E) {
-    document.addEventListener("click", function (ev) { var b = ev.target.closest("[data-bv]"); if (b) choix(E, b.dataset.bv); });
+    document.addEventListener("click", function (ev) { var b = ev.target.closest("[data-bv]"); if (!b) return; if (P.navigateur && P.navigateur.garde("bv-" + b.dataset.bv, b)) return; choix(E, b.dataset.bv); });   // 7F : navigateur intégré → confirmation avant la première saisie
     document.addEventListener("change", function (ev) {   // langue / thème / devise : effet immédiat sur l'écran
       if (!ev.target.closest("#bienvenue") || !E.accueil) return;
       lireChamps(E); P.i18n.langue = E.d.profil.langue; E.bvForce = true; P.ui.tout(E);

@@ -4,7 +4,7 @@ P.config = {
   cle: "patrimoine.v2",            // nom de la clé dans le localStorage
   // Chaque famille a une couleur de départ et de fin (variables CSS de tokens.css)
   rampes: { epargne: ["--ep-a", "--ep-b"], investissement: ["--in-a", "--in-b"], autre: ["--au-a", "--au-b"] },
-  schemaVersion: 5,   // version du format des données (voir MIGRATIONS dans store.js)
+  schemaVersion: 6,   // version du format des données (voir MIGRATIONS dans store.js)
   /* Familles (7D). Les identifiants ne changent jamais ; seul le libellé affiché de « autre » devient « Biens personnels » (clé i18n fam_<id>).
      « immobilier » est RÉSERVÉ : identifiant connu, famille désactivée (actif:false) — jamais proposée dans un menu, jamais affichée, rien n'est construit pour elle. */
   familles: { epargne: { actif: true }, investissement: { actif: true }, autre: { actif: true }, immobilier: { actif: false } },

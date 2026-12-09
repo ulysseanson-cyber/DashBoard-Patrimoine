@@ -10,7 +10,8 @@
     if (!ev.target.closest(".menu-zone,.saisir-zone")) document.querySelectorAll(".menu").forEach(function (x) { x.hidden = true; });
     var b = ev.target.closest("[data-act]"); if (!b) return;
     var a = b.dataset.act;
-    if (a === "menu") { document.getElementById("menuSaisir").hidden = true; menu().hidden = !menu().hidden; }
+    if (P.navigateur && P.navigateur.garde(a, b)) return;   // 7F : navigateur d'une autre appli → confirmation avant la première saisie
+    if (a === "menu") { document.getElementById("menuSaisir").hidden = true; menu().hidden = !menu().hidden; if (!menu().hidden && P.partage) P.partage.preparer(E); }   // 7F : le fichier à partager est construit ICI, pas au clic
     else if (a === "theme") { profil().theme = { dark: "light", light: "auto", auto: "dark" }[profil().theme] || "dark"; maj(); }   // sombre → clair → auto
     else if (a === "langue") { profil().langue = profil().langue === "fr" ? "en" : "fr"; maj(); }
     // Revenus : réglages d'affichage (enregistrés, sans annulation) puis saisie / détail (annulables via commit)
@@ -50,7 +51,8 @@
     else if (a === "export") { menu().hidden = true; P.sauvegarde.exporter(E); }
     else if (a === "exportCsv") { menu().hidden = true; P.csv.ouvrir(E); }
     else if (a === "restaurer") { menu().hidden = true; P.sauvegarde.restaurer(E); }
-    else if (a === "partager") { menu().hidden = true; P.pwa.partager(E); }
+    else if (a === "partager") { menu().hidden = true; P.partage.partager(E); }   // 7F : share() est appelé sans attente (activation utilisateur)
+    else if (a === "copierLien") P.navigateur.copierLien();
     else if (a === "installer") { menu().hidden = true; P.pwa.installer(); }
     else if (a === "installerIos") { menu().hidden = true; P.pwa.comment(); }
     else if (a === "majRecharger") P.pwa.recharger();
