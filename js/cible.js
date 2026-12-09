@@ -2,7 +2,7 @@
 P.cible = (function () {
   var F = P.format, t = P.t, esc = F.esc;
   function ouvrir(E) {
-    var d = E.d, cs = P.calc.actifs(d).filter(function (c) { return c.famille !== "autre"; }), cur = d.repartitionCible || {};
+    var d = E.d, cs = P.calc.actifs(d).filter(function (c) { return c.famille !== "autre" && !c.horsTotal; }), cur = d.repartitionCible || {};
     if (!cs.length) return P.modales.ouvrir({ titre: t("repCible"), texte: esc(t("ajouteSupportsEpInv")) });
     var existe = cs.some(function (c) { return cur[c.id] != null; });
     P.modales.ouvrir({ titre: t("repCible"), ok: t("valider"), texte: esc(t("repCibleTexte")),

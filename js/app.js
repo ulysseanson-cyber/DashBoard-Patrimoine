@@ -69,7 +69,7 @@
     if (a === "nom") profil().nom = el.value;
     else if (a === "centimes") profil().centimes = el.value;
     else if (a === "debut") profil().debutAffichage = el.value || profil().debutAffichage;
-    else if (a === "matos") profil().avecMateriel = el.checked;
+    else if (a === "matos") profil().perimetre = Object.assign({}, P.calc.perimetre(profil()), { autre: el.checked });   // 7D : « avec biens personnels »
     maj();
   });
 

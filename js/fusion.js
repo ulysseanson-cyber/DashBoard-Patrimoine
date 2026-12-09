@@ -12,12 +12,12 @@ P.fusion = (function () {
   var META = { maj: 1, par: 1, maj_incertaine: 1 };
   var DEUX_ANS = 2 * 365 * 864e5, SEUIL_MS = 1000;
   var CHAMPS = {   // champs comparés pour expliquer une différence (libellés lisibles)
-    mouvement: ["montant", "date", "type", "note"], revenu: ["montant", "devise", "source", "annee", "mois", "note"],
+    mouvement: ["montant", "devise", "date", "type", "note"], revenu: ["montant", "devise", "source", "annee", "mois", "note"],
     ligne: ["nom", "ticker", "quantite", "pru", "cours", "valeur", "dateCours", "especes"],
-    compte: ["nom", "type", "famille", "devise", "dateOuverture", "dateCloture", "prixAchat", "dateAchat", "rappel", "modeLignes", "objectif"],
-    entree: ["valeur", "saisi"], releve: ["horsTotal", "passifs"], profil: ["valeur"]
+    compte: ["nom", "type", "famille", "devise", "dateOuverture", "dateCloture", "valeurAchat", "dateAchat", "horsTotal", "motifHorsTotal", "note", "rappel", "modeLignes", "objectif"],
+    entree: ["valeur", "saisi"], releve: ["passifs"], profil: ["valeur"]
   };
-  var MONTANTS = { montant: 1, valeur: 1, cours: 1, pru: 1, prixAchat: 1 }, DATES = { date: 1, dateCours: 1, dateOuverture: 1, dateCloture: 1, dateAchat: 1 };
+  var MONTANTS = { montant: 1, valeur: 1, cours: 1, pru: 1, valeurAchat: 1 }, DATES = { date: 1, dateCours: 1, dateOuverture: 1, dateCloture: 1, dateAchat: 1 };
 
   /* ---------- Outils ---------- */
   function copie(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
@@ -32,9 +32,13 @@ P.fusion = (function () {
   function incertaine(r) { return !r || !!r.maj_incertaine || !r.maj || isNaN(Date.parse(r.maj)); }
   // Contenu significatif d'un enregistrement (hors maj / par / maj_incertaine, et hors détails purement locaux)
   function contenu(type, r) {
-    if (type === "compte") return canon(sansMeta(r, { nuance: 1 }));   // la nuance de couleur est choisie par chaque appareil
+    if (type === "compte") {   // la nuance de couleur est choisie par chaque appareil ; 7D : « absent » et « faux / vide / null » sont équivalents (horsTotal, motif, valeur et date d'achat, note)
+      var c = sansMeta(r, { nuance: 1 }); if (!c.horsTotal) delete c.horsTotal;
+      ["motifHorsTotal", "valeurAchat", "dateAchat", "note"].forEach(function (k) { if (c[k] === null || c[k] === "" || c[k] === undefined) delete c[k]; });
+      return canon(c);
+    }
     if (type === "entree") return canon({ valeur: r.valeur, saisi: !!r.saisi });
-    if (type === "releve") return canon({ horsTotal: r.horsTotal || [], passifs: r.passifs || null });   // le libellé du relevé dépend de la langue : ignoré
+    if (type === "releve") return canon({ passifs: r.passifs || null });   // le libellé du relevé dépend de la langue : ignoré
     if (type === "profil") return canon(r.valeur);
     return canon(sansMeta(r));
   }
@@ -90,6 +94,42 @@ P.fusion = (function () {
     e.snapshots.forEach(function (s) { m(s); (s.comptes || []).forEach(m); });
     p.donneesMaj = {}; var so = sousObjets(e); Object.keys(so).forEach(function (k) { p.donneesMaj[k] = { maj: now, par: p.appareilId, maj_incertaine: true }; });
     if (!Array.isArray(e.supprimes)) e.supprimes = [];
+    return e;
+  }
+
+  /* Migration v4 → v5 (7D, appelée par store.js, MIGRATIONS) :
+     - profil.perimetre = { epargne, investissement, autre (= l'ancienne case « avec matériel »), immobilier: false } ; profil.avecMateriel disparaît ;
+     - compte.prixAchat devient compte.valeurAchat ;
+     - chaque actif de snapshots[].horsTotal[] devient un SUPPORT (id repris, famille investissement, horsTotal vrai, motif = ses « details ») + une valeur de relevé à la date de ce snapshot ;
+     - snapshots[].horsTotal est supprimé. Idempotente : ne s'applique qu'à un état v4. */
+  function migrerV5(e, now) {
+    now = now || new Date().toISOString();
+    ["comptes", "snapshots"].forEach(function (k) { if (!Array.isArray(e[k])) e[k] = []; });
+    var p = e.profil = e.profil || {}, per = p.perimetre && typeof p.perimetre === "object" ? p.perimetre : {};
+    p.perimetre = { epargne: per.epargne !== false, investissement: per.investissement !== false, autre: per.autre != null ? !!per.autre : p.avecMateriel !== false, immobilier: false };
+    delete p.avecMateriel;
+    var par = p.appareilId || null;
+    e.comptes.forEach(function (c) { if (c.prixAchat !== undefined) { if (c.valeurAchat === undefined) c.valeurAchat = c.prixAchat; delete c.prixAchat; } });
+    var tri = e.snapshots.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }), vus = {};
+    tri.forEach(function (s) {
+      (s.horsTotal || []).forEach(function (x) {
+        if (!x || x.valeur == null) return;
+        var cle = x.id || ("hors-" + hash(String(x.nom || "")) ), k = vus[cle];
+        if (!k) {
+          var id = cle; while (e.comptes.some(function (c) { return c.id === id; })) id += "-hors-total";
+          k = vus[cle] = { id: id, derniere: undefined, compte: { id: id, nom: x.nom || id, famille: "investissement", type: "Autre", devise: x.devise || "EUR", dateOuverture: null, horsTotal: true, motifHorsTotal: x.details || "", maj: now, par: par, maj_incertaine: true } };
+          e.comptes.push(k.compte);
+        }
+        var c = k.compte; if (x.nom) c.nom = x.nom; if (x.devise) c.devise = x.devise; if (x.details) c.motifHorsTotal = x.details;   // la saisie la plus récente (ordre chronologique) l'emporte
+        c.type = /super/i.test(cle + " " + (c.nom || "")) ? "Superannuation (Australie)" : "Autre";
+        if (!s.comptes.some(function (z) { return z.id === k.id; })) {
+          s.comptes.push({ id: k.id, valeur: x.valeur, maj: now, par: par, maj_incertaine: true });
+          if (Array.isArray(s.saisis) && (k.derniere === undefined || k.derniere !== x.valeur)) s.saisis.push(k.id);
+        }
+        k.derniere = x.valeur;
+      });
+    });
+    e.snapshots.forEach(function (s) { delete s.horsTotal; });
     return e;
   }
 
@@ -321,7 +361,7 @@ P.fusion = (function () {
     var enlevesParDate = {}; evE.forEach(function (x) { if (x.kind === "suppr") enlevesParDate[(x.l || x.r).date] = 1; });
     var snapshots = uH.cles.map(function (d) {
       var h = uH.res[d], es = parDate[d] || [], s = { date: d, label: h.label || (hB[d] && hB[d].label) || (hA[d] && hA[d].label) || "", comptes: es.map(function (x) { var o = { id: x.id, valeur: x.valeur }; if (x.maj !== undefined) { o.maj = x.maj; o.par = x.par; if (x.maj_incertaine) o.maj_incertaine = true; } return o; }),
-        horsTotal: h.horsTotal || [], passifs: h.passifs == null ? null : h.passifs, saisis: es.filter(function (x) { return x.saisi; }).map(function (x) { return x.id; }) };
+        passifs: h.passifs == null ? null : h.passifs, saisis: es.filter(function (x) { return x.saisi; }).map(function (x) { return x.id; }) };
       if (h.maj !== undefined) { s.maj = h.maj; s.par = h.par; if (h.maj_incertaine) s.maj_incertaine = true; }
       return s;
     }).filter(function (s) { return s.comptes.length || !enlevesParDate[s.date]; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
@@ -347,7 +387,7 @@ P.fusion = (function () {
       var k = t.type + "|" + (t.cle != null ? t.cle : t.id), v = vivants[k]; return !(v && ms(v) > ms(t)) && Date.parse(now) - ms(t) < DEUX_ANS;
     }).map(copie);
 
-    var resultat = { schemaVersion: Math.max(A.schemaVersion || 0, 4), profil: final.profil, comptes: comptes, lignes: res.lignes, snapshots: snapshots, mouvements: res.mouvements, revenus: res.revenus, objectif: final.objectif, repartitionCible: final.repartitionCible, supprimes: supprimes };
+    var resultat = { schemaVersion: Math.max(A.schemaVersion || 0, 5), profil: final.profil, comptes: comptes, lignes: res.lignes, snapshots: snapshots, mouvements: res.mouvements, revenus: res.revenus, objectif: final.objectif, repartitionCible: final.repartitionCible, supprimes: supprimes };
     Object.keys(A).forEach(function (k) { if (!(k in resultat)) resultat[k] = A[k]; });   // champs inconnus de cette version : conservés tels quels
 
     // 6. Éléments listés (rien n'est silencieux) et libellés lisibles
@@ -398,6 +438,6 @@ P.fusion = (function () {
     return sortie;
   }
 
-  return { fusionner: fusionner, estampiller: estampiller, assurerIds: assurerIds, migrerV4: migrerV4, remplirPar: remplirPar, nouvelAppareilId: nouvelAppareilId, nouvelId: nouvelId, nomAppareil: nomAppareil,
+  return { fusionner: fusionner, estampiller: estampiller, assurerIds: assurerIds, migrerV4: migrerV4, migrerV5: migrerV5, remplirPar: remplirPar, nouvelAppareilId: nouvelAppareilId, nouvelId: nouvelId, nomAppareil: nomAppareil,
     contenu: contenu, canon: canon, sousObjets: sousObjets, hash: hash, DEUX_ANS: DEUX_ANS };
 })();

@@ -13,7 +13,8 @@ P.saisieUi = (function () {
   }
   function actuelle(d, c) {
     var dv = P.store.derniereValeur(d, c.id), ds = P.calc.derniereSaisie(d, c.id);
-    return t("saisieActuelle", { v: dv ? F.gros(dv.valeur, c.devise) : "—", d: ds ? F.date(ds) : t("saisieJamais") });
+    var eq = dv && c.devise !== P.calc.deviseRef(d.profil) && P.calc.versRef(1, c.devise, d.profil) !== null ? " (≈ " + F.gros(P.calc.eur(d, c, dv.valeur)) + ")" : "";   // 7D : équivalent en devise de référence
+    return t("saisieActuelle", { v: dv ? F.gros(dv.valeur, c.devise) + eq : "—", d: ds ? F.date(ds) : t("saisieJamais") });
   }
   function sansAccent(s) { return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
 
@@ -36,12 +37,13 @@ P.saisieUi = (function () {
     return '<div class="sa"><div id="saChoix"><div class="champ"><label for="saRech">' + esc(t("saisieSupport")) + '</label><input id="saRech" type="search" autocomplete="off" placeholder="' + esc(t("saisieRecherche")) + '"></div>' +
       '<div class="sa-liste" id="saListe" role="listbox"></div></div>' +
       '<div id="saForm" hidden><div class="sa-sel"><div><b id="saNom"></b><div class="discret" id="saActuelle"></div></div><button type="button" class="btn mini" id="saChanger">' + esc(t("saisieChanger")) + "</button></div>" +
-      '<section class="sa-sec" id="saSecVal"><h4 id="saTitreVal">' + esc(t("saisieSecValeur")) + '</h4><div class="champ" id="saValDirecte"><input id="saVal" inputmode="decimal" autocomplete="off" aria-label="' + esc(t("saisieSecValeur")) + '"></div><div id="saLignes" hidden></div></section>' +
+      '<div class="sa-devise" id="saDevise" hidden><label for="saDev">' + esc(t("saisirEn")) + '</label><select id="saDev"></select></div>' +
+      '<section class="sa-sec" id="saSecVal"><h4 id="saTitreVal">' + esc(t("saisieSecValeur")) + '</h4><div class="champ" id="saValDirecte"><input id="saVal" inputmode="decimal" autocomplete="off" aria-label="' + esc(t("saisieSecValeur")) + '"><div class="devise-equiv" id="saEquivVal" aria-live="polite"></div></div><div id="saLignes" hidden></div></section>' +
       '<button type="button" class="lien sa-plus" id="saPlusVal"></button>' +
-      '<section class="sa-sec" id="saSecMv"><h4>' + esc(t("saisieSecMouv")) + '</h4><div class="sa-sens" role="radiogroup" aria-label="' + esc(t("saisieSens")) + '">' + sens + '</div><div class="champ"><label for="saMont">' + esc(t("montant")) + '</label><input id="saMont" inputmode="decimal" autocomplete="off"></div></section>' +
+      '<section class="sa-sec" id="saSecMv"><h4>' + esc(t("saisieSecMouv")) + '</h4><div class="sa-sens" role="radiogroup" aria-label="' + esc(t("saisieSens")) + '">' + sens + '</div><div class="champ"><label for="saMont">' + esc(t("montant")) + '</label><input id="saMont" inputmode="decimal" autocomplete="off"><div class="devise-equiv" id="saEquivMv" aria-live="polite"></div></div></section>' +
       '<button type="button" class="lien sa-plus" id="saPlusMv">' + esc(t("saisieAjouterMouv")) + "</button>" +
       '<div class="sa-bas"><div class="champ"><label for="saDate">' + esc(t("date")) + '</label><input id="saDate" type="date" value="' + esc(date) + '"></div><div class="champ"><label for="saNote">' + esc(t("saisieNote")) + '</label><input id="saNote" autocomplete="off" maxlength="80"></div></div>' +
-      '<div id="saAvert" class="sa-avert" aria-live="polite"></div><div id="saApercu" class="sa-apercu" aria-live="polite"></div></div></div>';
+      '<div class="devise-equiv" id="saTaux"></div><div id="saAvert" class="sa-avert" aria-live="polite"></div><div id="saApercu" class="sa-apercu" aria-live="polite"></div></div></div>';
   }
 
   // Lecture des champs → saisie pour saisie.js ; invalide = un texte qui n'est pas un nombre
@@ -54,6 +56,7 @@ P.saisieUi = (function () {
     } else { var v = nombre(el.querySelector("#saVal")); if (v !== undefined && v !== null) s.nouvelleValeur = v; }
     var m = nombre(el.querySelector("#saMont"));
     if (m !== undefined && m !== null) s.mouvement = { sens: el.querySelector('input[name="saSens"]:checked').value, montant: m };
+    var dv = el.querySelector("#saDev"); if (c && dv && !el.querySelector("#saDevise").hidden && dv.value && dv.value !== c.devise) s.devise = dv.value;   // 7D : « Saisir en »
     var note = el.querySelector("#saNote").value.trim(); if (note) s.note = note;
     return { saisie: s, invalide: invalide };
   }
@@ -72,6 +75,8 @@ P.saisieUi = (function () {
       cid = id; el.dataset.cid = id; var c = P.calc.compte(d, id);
       $("#saChoix").hidden = true; $("#saForm").hidden = false;
       $("#saNom").textContent = c.nom; $("#saActuelle").textContent = actuelle(d, c);
+      var etr = c.devise !== P.calc.deviseRef(d.profil) && !c.modeLignes;   // devise étrangère : on peut saisir en devise du support ou en devise de référence
+      $("#saDevise").hidden = !etr; $("#saDev").innerHTML = etr ? [c.devise, P.calc.deviseRef(d.profil)].map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + "</option>"; }).join("") : "";
       var lg = !!c.modeLignes;
       $("#saValDirecte").hidden = lg; $("#saLignes").hidden = !lg; if (lg) $("#saLignes").innerHTML = lignes(c);
       $("#saTitreVal").textContent = t(lg ? "saisieSecCours" : "saisieSecValeur");
@@ -89,7 +94,18 @@ P.saisieUi = (function () {
         return '<button type="button" class="sa-sup" role="option" data-id="' + esc(c.id) + '"><span><b>' + esc(c.nom) + '</b><span class="discret"> ' + esc(P.typeLabel(c.type)) + "</span></span><span>" + (dv ? F.gros(dv.valeur, c.devise) : "—") + "</span></button>";
       }).join("") : '<p class="discret">' + esc(t("saisieAucun")) + "</p>";
     }
-    function lien(code) { return code === "directe" ? ' <button type="button" class="lien" data-passer="directe">' + esc(t("saisiePasserDirecte")) + "</button>" : ""; }
+    // 7D : équivalent converti en direct (« ≈ 114 € ») et taux utilisé, avec lien vers Réglages → Devises
+    function equivalents(sa) {
+      var c = P.calc.compte(d, cid), ref = P.calc.deviseRef(d.profil), z = $("#saTaux"), ev = $("#saEquivVal"), em = $("#saEquivMv"); ev.textContent = ""; em.textContent = ""; z.innerHTML = "";
+      if (!c || c.devise === ref || c.modeLignes) return;
+      var devS = sa.devise || c.devise, autre = devS === c.devise ? ref : c.devise;
+      function eq(x) { var v = P.calc.convertir(x, devS, autre, d.profil); return v === null ? "≈ ?" : t("saisieEquiv", { v: F.detail(v, autre, "visibles") }); }
+      if (sa.nouvelleValeur != null) ev.textContent = eq(sa.nouvelleValeur);
+      if (sa.mouvement) em.textContent = eq(sa.mouvement.montant);
+      var tx = d.profil.taux && d.profil.taux[c.devise];
+      z.innerHTML = tx > 0 ? esc(t("saisieTaux", { d: c.devise, t: Number(tx).toLocaleString(F.loc(), { maximumFractionDigits: 6 }), r: F.symboleDevise(ref) })) + ' · <button type="button" class="lien-taux" data-taux="1">' + esc(t("saisieModifTaux")) + "</button>" : "";
+    }
+    function lien(code) { return code === "taux" ? ' <button type="button" class="lien-taux" data-taux="1">' + esc(t("saisieLienTaux")) + "</button>" : code === "directe" ? ' <button type="button" class="lien" data-passer="directe">' + esc(t("saisiePasserDirecte")) + "</button>" : ""; }
     function maj() {
       if (!cid) { ok.disabled = true; suiv.disabled = true; return; }
       var L = lire(E, el, cid), av = $("#saAvert"), ap = $("#saApercu"), r, h = "";
@@ -100,9 +116,11 @@ P.saisieUi = (function () {
       av.innerHTML = h;
       var bloque = !!r.erreurs.length || !r.actions.length; ok.disabled = bloque; suiv.disabled = bloque;
       var tot = $("#saTotal"); if (tot && r.apercu) tot.textContent = F.gros(r.apercu.apres, r.apercu.devise);
+      equivalents(L.saisie);
       if (!r.apercu || r.erreurs.length) { ap.innerHTML = ""; return; }
       var a = r.apercu, sg = function (v) { return (v > 0 ? "+" : "") + F.gros(v); }, ligne = function (lib, txt) { return "<div><span>" + esc(lib) + "</span><b>" + txt + "</b></div>"; };
-      var rows = ligne(t("saisieApValeur"), F.gros(a.avant, a.devise) + " → " + F.gros(a.apres, a.devise) + (a.pct == null ? "" : " (" + F.pct(a.pct) + ")")) +
+      var etr = a.devise !== a.ref, eqv = etr ? " <span class=\"discret\">(≈ " + F.gros(a.avantRef) + " → " + F.gros(a.apresRef) + ")</span>" : "";
+      var rows = ligne(t("saisieApValeur"), (etr ? F.detail(a.avant, a.devise, "visibles") + " → " + F.detail(a.apres, a.devise, "visibles") : F.gros(a.avant, a.devise) + " → " + F.gros(a.apres, a.devise)) + (a.pct == null ? "" : " (" + F.pct(a.pct) + ")") + eqv) +
         ligne(t("saisieApVerse"), F.gros(a.verseAvant) + " → " + F.gros(a.verseApres));
       if (a.plusValueAvant != null) rows += ligne(t("pvPlacements").replace(/\s*:\s*$/, ""), sg(a.plusValueAvant) + " → " + sg(a.plusValueApres));
       rows += ligne(t("patrimoineColon").replace(/\s*:\s*$/, ""), F.gros(a.patrimoineAvant) + " → " + F.gros(a.patrimoineApres));
@@ -116,6 +134,7 @@ P.saisieUi = (function () {
     $("#saRech").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); var b = $(".sa-sup"); if (b) choisir(b.dataset.id, mode); } });
     el.addEventListener("click", function (ev) {
       var b = ev.target.closest(".sa-sup"); if (b) { choisir(b.dataset.id, mode); return; }
+      if (ev.target.closest("[data-taux]")) { P.modales.fermer(); P.reglages.ouvrir(E, "devises"); return; }
       var p = ev.target.closest("[data-passer]"); if (p && cid) { var id = cid, dt = $("#saDate").value; P.modales.fermer(); P.lignes.passerEnDirect(E, id); ouvrir(E, { compteId: id, mode: "valeur", date: dt }); }
     });
     el.addEventListener("input", maj); el.addEventListener("change", maj);

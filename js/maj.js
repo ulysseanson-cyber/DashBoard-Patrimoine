@@ -66,14 +66,14 @@ P.maj = (function () {
       apres: function (el) {   // aperçu en direct + bouton Valider désactivé tant que rien n'est saisi
         var ok = el.querySelector('[data-m="ok"]'), pied = el.querySelector("#majPied"), sg = function (v) { return (v > 0 ? "+" : "") + F.gros(v); };
         function maj() {
-          var r = lire(d, el, actifs), date = el.querySelector('[data-champ="date"]').value || F.aujourdhui(), mat = d.profil.avecMateriel;
+          var r = lire(d, el, actifs), date = el.querySelector('[data-champ="date"]').value || F.aujourdhui();
           var sim = { date: date, comptes: JSON.parse(JSON.stringify(dern.comptes)) }, mv = [];
           r.items.forEach(function (it) {
             var e = sim.comptes.find(function (x) { return x.id === it.id; }); if (e) e.valeur = it.finale; else sim.comptes.push({ id: it.id, valeur: it.finale });
             if (it.versement > 0) mv.push({ date: date, compteId: it.id, type: "versement", montant: it.versement });
             var s = el.querySelector('[data-somme="' + it.id + '"]'); if (s) s.textContent = F.gros(it.finale, P.calc.compte(d, it.id).devise);
           });
-          var ds = Object.assign({}, d, { mouvements: d.mouvements.concat(mv) }), av = P.calc.totaux(d, dern, mat).patrimoine, ap = P.calc.totaux(ds, sim, mat).patrimoine, pa = P.calc.plusValue(d, dern), pb = P.calc.plusValue(ds, sim);
+          var ds = Object.assign({}, d, { mouvements: d.mouvements.concat(mv) }), av = P.calc.totaux(d, dern).patrimoine, ap = P.calc.totaux(ds, sim).patrimoine, pa = P.calc.plusValue(d, dern), pb = P.calc.plusValue(ds, sim);
           pied.innerHTML = esc(t("patrimoineColon")) + " <b>" + F.gros(av) + " → " + F.gros(ap) + "</b> · " + F.delta(F.gros(Math.abs(ap - av)) + (av ? " (" + F.pct((ap - av) / av * 100) + ")" : ""), ap - av) +
             "<br>" + esc(t("pvPlacements")) + " " + sg(pa.pv) + " → <b>" + sg(pb.pv) + "</b>" + (pb.pct == null ? "" : " (" + F.pct(pb.pct) + ")");
           ok.disabled = ![].some.call(el.querySelectorAll(".maj input"), function (i) { return i.value.trim() !== ""; });

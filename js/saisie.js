@@ -21,7 +21,7 @@ P.saisie = (function () {
   /* ---------- Application des actions sur un état (utilisée pour l'aperçu ET pour la validation) ---------- */
   function executer(d, actions) {
     actions.forEach(function (a) {
-      if (a.type === "mouvement") P.store.ajouterMouvement(d, a.compteId, a.date, a.sens, a.montant, a.note);
+      if (a.type === "mouvement") P.store.ajouterMouvement(d, a.compteId, a.date, a.sens, a.montant, a.note, a.devise);
       else if (a.type === "cours") {
         var l = lignesDe(d, a.compteId).filter(function (x, i) { return cleLigne(x, i) === a.ligneId; })[0];
         if (!l) return;
@@ -40,7 +40,7 @@ P.saisie = (function () {
 
   function patrimoineA(d, date) {   // patrimoine du relevé daté (ou du dernier relevé antérieur)
     var s = P.calc.snaps(d).filter(function (x) { return x.date <= date; }).pop() || P.calc.snaps(d).pop();
-    return s ? { s: s, pat: P.calc.totaux(d, s, d.profil.avecMateriel).patrimoine } : { s: null, pat: 0 };
+    return s ? { s: s, pat: P.calc.totaux(d, s).patrimoine } : { s: null, pat: 0 };
   }
 
   /* ---------- Fonction pure ---------- */
@@ -54,13 +54,19 @@ P.saisie = (function () {
     if (!c) { E.push(erreur("compte_inconnu")); return sortie; }
     if (c.dateCloture) E.push(erreur("compte_cloture", { x: c.nom }));
     if (!dateOk(saisie.date)) E.push(erreur("date_invalide")); else if (saisie.date > auj) E.push(erreur("date_future"));
+    // 7D : montants saisis dans une autre devise que celle du support (« Saisir en : USD | EUR ») : convertis au taux fixe du profil
+    var devS = saisie.devise || c.devise, versCompte = function (x) { return devS === c.devise ? x : P.calc.convertir(x, devS, c.devise, etat.profil); };
+    if (devS !== c.devise) {
+      if (!P.config.devise(devS)) E.push(erreur("nombre"));
+      else if (versCompte(1) === null) { var ref0 = P.calc.deviseRef(etat.profil); E.push(erreur("taux_manquant", { x: [devS, c.devise].filter(function (z) { return z !== ref0 && P.calc.versRef(1, z, etat.profil) === null; }).join(", ") }, "taux")); }
+    }
     if (aValeur && !(nb(saisie.nouvelleValeur) && saisie.nouvelleValeur >= 0)) E.push(erreur("nombre"));
     if (mv) {
       if (!SENS[mv.sens]) E.push(erreur("sens"));
       if (!nb(mv.montant)) E.push(erreur("nombre")); else if (mv.montant <= 0) E.push(erreur("montant_positif"));
     }
     cl.forEach(function (k) { if (!(nb(saisie.coursLignes[k]) && saisie.coursLignes[k] >= 0)) E.push(erreur("nombre")); });
-    if (E.some(function (e) { return e.code === "date_invalide"; })) return sortie;
+    if (E.some(function (e) { return e.code === "date_invalide" || e.code === "taux_manquant"; })) return sortie;
     if (aValeur && c.modeLignes) E.push(erreur("mode_lignes_valeur", { x: c.nom }, "directe"));
     if (cl.length && !c.modeLignes) E.push(erreur("cours_hors_mode", { x: c.nom }));
     var ls = lignesDe(etat, c.id), cles = ls.map(cleLigne);
@@ -69,9 +75,9 @@ P.saisie = (function () {
     if (passe && (aValeur || cl.length)) E.push(erreur("date_avant_releve", { d: F.date(dv.date) }));
     if (E.length) return sortie;
 
-    var A = sortie.actions, signe = mv ? (mv.sens === "retrait" ? -1 : 1) : 0, montant = mv ? mv.montant : 0, date = saisie.date, note = saisie.note ? String(saisie.note).trim() : "";
+    var A = sortie.actions, signe = mv ? (mv.sens === "retrait" ? -1 : 1) : 0, montantSaisi = mv ? mv.montant : 0, montant = mv ? r2(versCompte(mv.montant)) : 0, date = saisie.date, note = saisie.note ? String(saisie.note).trim() : "";
     var finale = avant, releve = false;
-    if (mv) A.push({ type: "mouvement", compteId: c.id, date: date, sens: mv.sens, montant: montant, note: note || undefined });
+    if (mv) A.push({ type: "mouvement", compteId: c.id, date: date, sens: mv.sens, montant: montantSaisi, devise: devS !== c.devise ? devS : undefined, note: note || undefined });   // le mouvement garde la devise dans laquelle il a été saisi
     if (c.modeLignes) {
       // Valeur = somme des lignes. Un écart ≤ 0,05 entre le dernier relevé et la somme (arrondis) est absorbé par « Espèces » avant de modifier les cours (comme à l'étape 2B).
       var somme0 = P.calc.sommeLignes(etat, c.id), ecart = r2(avant - somme0);
@@ -84,7 +90,7 @@ P.saisie = (function () {
       }
       if (!passe) { A.push({ type: "releve", compteId: c.id, date: date, deSomme: true }); releve = true; }
     } else if (aValeur) {
-      finale = r2(saisie.nouvelleValeur);
+      finale = r2(versCompte(saisie.nouvelleValeur));
       var identique = Math.abs(finale - avant) < 0.005 && !!dv;
       if (!identique || mv) { A.push({ type: "releve", compteId: c.id, date: date, valeur: finale }); releve = true; }
       if (identique && !mv) finale = avant;
@@ -100,14 +106,14 @@ P.saisie = (function () {
     var valeurs = ls.length && c.modeLignes ? P.calc.lignes(etat, c.id).map(function (l, i) {
       var k = cleLigne(l, i), n = P.calc.lignes(sim, c.id)[i]; return { id: k, nom: l.nom, avant: l.val, apres: n ? n.val : l.val, cours: n ? n.cours : l.cours };
     }) : [];
-    sortie.apercu = { compteId: c.id, nom: c.nom, devise: c.devise, ref: ref, date: date, avant: avant, apres: apres, variation: apres - avant, pct: avant > 0 ? (apres - avant) / avant * 100 : null,
+    sortie.apercu = { compteId: c.id, nom: c.nom, devise: c.devise, devSaisie: devS, ref: ref, avantRef: P.calc.eur(etat, c, avant), apresRef: P.calc.eur(sim, c, apres), date: date, avant: avant, apres: apres, variation: apres - avant, pct: avant > 0 ? (apres - avant) / avant * 100 : null,
       verseAvant: verseA, verseApres: verseB, plusValueAvant: pvA, plusValueApres: pvB, patrimoineAvant: pA.pat, patrimoineApres: pB.pat, lignes: valeurs,
       releve: releve && A.some(function (a) { return a.type === "releve"; }), mouvementSeul: !!mv && passe, inchange: !A.length };
     // Avertissements non bloquants
     if (mv && mv.sens === "retrait" && !c.modeLignes && avant > 0 && montant > avant + 1e-9) W.push(avert("retrait_depasse", { v: F.gros(avant, c.devise) }));
     else if (mv && mv.sens === "retrait" && !c.modeLignes && !dv) W.push(avert("retrait_depasse", { v: F.gros(0, c.devise) }));
     if (avant > 0 && Math.abs(apres - avant) / avant * 100 > SEUIL_VARIATION) W.push(avert("variation", { p: F.pct((apres - avant) / avant * 100), n: SEUIL_VARIATION }));
-    if (mv && etat.mouvements.some(function (m) { return m.compteId === c.id && m.date === date && m.type === mv.sens && Math.abs(m.montant - signe * montant) < 0.005; })) W.push(avert("doublon", { d: F.date(date) }));
+    if (mv && etat.mouvements.some(function (m) { return m.compteId === c.id && m.date === date && m.type === mv.sens && P.calc.deviseMvt(etat, m) === devS && Math.abs(m.montant - signe * montantSaisi) < 0.005; })) W.push(avert("doublon", { d: F.date(date) }));
     return sortie;
   }
 

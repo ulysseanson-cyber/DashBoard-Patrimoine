@@ -4,7 +4,12 @@ P.config = {
   cle: "patrimoine.v2",            // nom de la clé dans le localStorage
   // Chaque famille a une couleur de départ et de fin (variables CSS de tokens.css)
   rampes: { epargne: ["--ep-a", "--ep-b"], investissement: ["--in-a", "--in-b"], autre: ["--au-a", "--au-b"] },
-  schemaVersion: 4,   // version du format des données (voir MIGRATIONS dans store.js)
+  schemaVersion: 5,   // version du format des données (voir MIGRATIONS dans store.js)
+  /* Familles (7D). Les identifiants ne changent jamais ; seul le libellé affiché de « autre » devient « Biens personnels » (clé i18n fam_<id>).
+     « immobilier » est RÉSERVÉ : identifiant connu, famille désactivée (actif:false) — jamais proposée dans un menu, jamais affichée, rien n'est construit pour elle. */
+  familles: { epargne: { actif: true }, investissement: { actif: true }, autre: { actif: true }, immobilier: { actif: false } },
+  famillesActives: function () { return Object.keys(P.config.familles).filter(function (f) { return P.config.familles[f].actif; }); },
+  periSeuilTauxJours: 60,   // au-delà, le taux d'une devise utilisée est signalé « ancien » (bandeau)
   // Devises proposées : code ISO, symbole, nombre de décimales usuel
   DEVISES: [
     { code: "EUR", symbole: "€", decimales: 2 }, { code: "USD", symbole: "$", decimales: 2 }, { code: "GBP", symbole: "£", decimales: 2 },
@@ -18,7 +23,7 @@ P.config = {
   // Catalogue des types, par famille (formulaire « Ajouter un support »)
   catalogue: {
     epargne: ["Livret A", "LDDS", "LEP", "Livret Jeune", "PEL", "CEL", "Compte à terme", "Autre"],
-    investissement: ["PEA", "PEA-PME", "CTO", "PEE", "PER", "Assurance-vie", "Crypto", "Autre"],
-    autre: ["Matériel", "Véhicule", "Immobilier", "Autre"]
+    investissement: ["PEA", "PEA-PME", "CTO", "PEE", "PER", "Assurance-vie", "Crypto", "Superannuation (Australie)", "Retraite / PER", "Autre"],
+    autre: ["Véhicule", "Vélo", "Informatique", "Équipement", "Bijou / montre", "Autre"]   // « Matériel » et « Immobilier » (anciens types) restent affichables sur les supports existants
   }
 };

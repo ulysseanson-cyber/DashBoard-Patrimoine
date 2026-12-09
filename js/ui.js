@@ -20,6 +20,9 @@ P.ui = {
     var sansTaux = C.devisesSansTaux(p, d);
     $("banTaux").hidden = !sansTaux.length;
     $("banTaux").innerHTML = sansTaux.length ? "<span>" + F.esc(t("tauxManquant", { x: sansTaux.join(", ") })) + '</span> <button class="btn mini" data-act="reglages" data-v="devises">' + F.esc(t("renseigner")) + "</button>" : "";
+    var anciens = C.tauxAnciens(p, d, auj);   // 7D : taux d'une devise utilisée vieux de plus de 60 jours
+    $("banTauxAncien").hidden = !anciens.length;
+    $("banTauxAncien").innerHTML = anciens.length ? "<span>" + F.esc(t("tauxAncien", { x: anciens.join(", ") })) + '</span> <button class="btn mini" data-act="reglages" data-v="devises">' + F.esc(t("renseigner")) + "</button>" : "";
     var late = C.comptesEnRetard(d, auj), maj = C.derniereMaj(d);   // puce ambre dès qu'un compte « auto » dépasse le délai de rappel
     $("puceMaj").className = "puce" + (late.length ? " alerte" : "");
     var txtMaj = !maj ? "—" : t("majLe") + " " + F.date(maj) + " · " + (t("ilYa") + " " + C.jours(maj, auj) + " " + t("j")).trim() + (late.length ? " · " + late.length + " " + t("comptesRetard") : "");
@@ -31,15 +34,15 @@ P.ui = {
     if (P.pwa) P.pwa.rendre();                  // couleur de la barre du navigateur, entrées installer / partager, bandeau de mise à jour
     P.revenus.rendre(E);   // carte Revenus (indépendante des relevés)
     if (!s) return;
-    var T = C.totaux(d, s, p.avecMateriel), pv = C.plusValue(d, s), dernier = s === snaps[snaps.length - 1];
+    var per = C.perimetre(p), T = C.totaux(d, s), pv = C.plusValue(d, s), dernier = s === snaps[snaps.length - 1];
     // --- Carte patrimoine brut + objectif épinglé ---
     $("carteBrut").innerHTML = '<div class="discret">' + t("brut") + '</div><div class="gros">' + F.gros(T.patrimoine) + "</div>" + (sansTaux.length ? '<div class="amb" style="font-size:12px">⚠ ' + F.esc(t("totalIncomplet")) + "</div>" : "") +
-      '<label class="discret case-ligne"><input type="checkbox" data-act="matos"' + (p.avecMateriel ? " checked" : "") + "> " + t("avecMat") + "</label>" +
-      '<div style="margin-top:12px"><span class="discret">' + t("plusValue") + " </span>" + (pv.pct == null ? "—" : F.delta(F.gros(Math.abs(pv.pv)) + " (" + F.pct(pv.pct) + ")", pv.pv)) + "</div>" + P.ui.objectif(E, auj);
+      '<label class="discret case-ligne"><input type="checkbox" data-act="matos"' + (per.autre ? " checked" : "") + "> " + t("avecMat") + "</label>" +
+      '<div style="margin-top:12px"' + P.ui.tipTaux(d, s) + '><span class="discret">' + t("plusValue") + " </span>" + (pv.pct == null ? "—" : F.delta(F.gros(Math.abs(pv.pv)) + " (" + F.pct(pv.pct) + ")", pv.pv)) + "</div>" + P.ui.objectif(E, auj);
     // --- Répartition en % : barres triées + repère ambre de la cible (la cible ignore la famille « autre ») ---
-    var cib = d.repartitionCible || {}, act = C.actifs(d).filter(function (c) { return c.famille !== "autre"; }), aCible = act.some(function (c) { return cib[c.id] != null; });
+    var cib = d.repartitionCible || {}, act = C.actifs(d).filter(function (c) { return c.famille !== "autre" && !c.horsTotal; }), aCible = act.some(function (c) { return cib[c.id] != null; });
     var parts = [], vals = {};
-    s.comptes.forEach(function (e) { var c = C.compte(d, e.id); if (!c || (c.famille === "autre" && (aCible || !p.avecMateriel))) return; parts.push({ c: c, v: C.eur(d, c, e.valeur) }); });
+    s.comptes.forEach(function (e) { var c = C.compte(d, e.id); if (!C.dansTotal(c, per) || (c.famille === "autre" && aCible)) return; parts.push({ c: c, v: C.eur(d, c, e.valeur) }); });
     parts.sort(function (x, y) { return y.v - x.v; });
     parts.forEach(function (x) { vals[x.c.id] = x.v; });
     var base = aCible ? parts.reduce(function (a, x) { return a + x.v; }, 0) : T.patrimoine, ec = aCible ? C.ecartRepartition(vals, cib) : {};
@@ -52,8 +55,8 @@ P.ui = {
     }).join("");
     P.ui.tableau(E, s, snaps, dernier);
     P.ui.autre(d, s);
-    P.charts.courbe(d, p.debutAffichage, p.avecMateriel, s.date);
-    var cam = P.charts.camembert(d, s, p.avecMateriel);
+    P.charts.courbe(d, p.debutAffichage, per, s.date);
+    var cam = P.charts.camembert(d, s, per);
     $("totCam").textContent = F.gros(cam.total);
     $("legCamTitre").textContent = t("legendeTitre", { n: cam.L.length });
     // Légende repliable sur téléphone (fermée au départ, le choix de la personne est ensuite conservé) ; toujours ouverte au-delà
@@ -77,6 +80,30 @@ P.ui = {
     if (r.echeanceDepassee) h += '<div class="amb">' + t("echDepassee") + ' <button class="btn mini" data-act="obj" data-id="' + id + '">' + t("nouvelleDate") + "</button></div>";
     return h + '<div class="' + cls + '" style="margin-top:8px">' + t("tonRythme") + " : " + F.gros(reel) + " " + t("parMois") + " · " + sym + " " + t(cle) + '</div><div class="discret" style="font-size:11px">' + t("horsPerf") + "</div></div>";
   },
+  /* ---- 7D : supports suivis à part, biens personnels, regroupement par famille ---- */
+  pastilleHors: function (c) { return c.horsTotal ? ' <span class="pastille-hors" title="' + P.format.esc(c.motifHorsTotal || P.t("suiviApart")) + '">' + P.format.esc(P.t("pastilleHors")) + "</span>" : ""; },
+  // Info-bulle « estimation, dépend du taux fixe » : dès qu'un support d'investissement compté, ou un de ses mouvements, est dans une autre devise que la référence
+  tipTaux: function (d, s) {
+    var ref = P.calc.deviseRef(d.profil), per = P.calc.perimetre(d.profil);
+    var etranger = s.comptes.some(function (e) { var c = P.calc.compte(d, e.id); return c && c.famille === "investissement" && P.calc.dansTotal(c, per) && (c.devise !== ref || d.mouvements.some(function (m) { return m.compteId === c.id && m.devise && m.devise !== ref; })); });
+    return etranger ? ' title="' + P.format.esc(P.t("tipPlusValueTaux")) + '"' : "";
+  },
+  // Supports du relevé triés par famille active (épargne, placements, biens personnels) ; une famille réservée (immobilier) n'est jamais affichée
+  ordonnes: function (d, s) {
+    var fams = P.config.famillesActives(), r = [];
+    fams.forEach(function (f) { s.comptes.forEach(function (e) { var c = P.calc.compte(d, e.id); if (c && c.famille === f) r.push(e); }); });
+    return r;
+  },
+  // Écart depuis l'achat d'un bien personnel, dans la devise du support : { ec, pct } ou null
+  ecartAchat: function (c, valeur) { return c.famille === "autre" && typeof c.valeurAchat === "number" ? { ec: valeur - c.valeurAchat, pct: c.valeurAchat ? (valeur - c.valeurAchat) / c.valeurAchat * 100 : null } : null; },
+  // « détenu depuis 7 ans 3 mois » (année seule : « ≈ 7 ans »)
+  detentionTexte: function (c, auj) {
+    var dt = c.famille === "autre" ? P.calc.detention(c.dateAchat, auj) : null; if (!dt) return "";
+    var a = Math.floor(dt.mois / 12), m = dt.mois % 12, x;
+    if (dt.approx) x = P.t("dureeApprox", { x: P.t("dureeAn", { a: a }) });
+    else x = dt.mois < 1 ? P.t("dureeMoins") : a === 0 ? P.t("dureeMois", { m: m }) : m === 0 ? P.t("dureeAn", { a: a }) : P.t("dureeAnMois", { a: a, m: m });
+    return P.t("detention", { x: x });
+  },
   // 7C : édition directe. Valeur d'un support = bouton (crayon) qui ouvre la feuille en mode rapide ; cours d'une ligne (mode lignes) = bouton, modification en place
   valeurEditable: function (E, c, html, dernier) {
     if (!dernier || c.dateCloture) return html;
@@ -95,13 +122,17 @@ P.ui = {
     // Fine barre ambre d'objectif sous le nom (un clic ouvre l'objectif) et colonne MAJ avec point ambre si rappel
     function objMini(c, e) { if (!c.objectif) return ""; var val = P.calc.eur(d, c, e.valeur), cb = c.objectif.cible, pc = cb ? Math.min(100, val / cb * 100) : 0; return '<div class="objmini" data-act="obj" data-id="' + F.esc(c.id) + '" title="' + F.esc(t("objectif")) + '"><div class="barre"><i style="width:' + pc + '%"></i></div><span class="discret">' + F.part(pc) + " · " + t("restant").toLowerCase() + " " + F.gros(Math.max(0, cb - val)) + "</span></div>"; }
     function majCell(c) { var ds = P.calc.derniereSaisie(d, c.id, s.date); return (ds ? F.dateCourte(ds) : "—") + (retard.indexOf(c.id) >= 0 ? ' <i class="pt-ambre" title="' + t("comptesRetard") + '"></i>' : ""); }
-    s.comptes.forEach(function (e) {
+    var derFam = null;
+    P.ui.ordonnes(d, s).forEach(function (e) {
       var c = P.calc.compte(d, e.id); if (!c) return;
-      var v = P.calc.eur(d, c, e.valeur), L = dernier ? P.calc.lignes(d, c.id) : [], ver = "—", fin = "—";
-      if (c.famille === "investissement") { var x = P.calc.verseRef(d, c, s.date); ver = F.detail(x, F.devRef, m); fin = F.delta(F.detail(Math.abs(v - x), F.devRef, m) + (x ? " (" + F.pct((v - x) / x * 100) + ")" : ""), v - x); }
+      if (c.famille !== derFam) { derFam = c.famille; h += '<tr class="grp"><th colspan="6">' + F.esc(t("fam_" + c.famille)) + "</th></tr>"; }   // regroupé par famille
+      var v = P.calc.eur(d, c, e.valeur), L = dernier ? P.calc.lignes(d, c.id) : [], ver = "—", fin = "—", ea = P.ui.ecartAchat(c, e.valeur);
+      if (c.famille === "investissement" && !(c.horsTotal && !P.calc.verseRef(d, c, s.date))) { var x = P.calc.verseRef(d, c, s.date); ver = F.detail(x, F.devRef, m); fin = F.delta(F.detail(Math.abs(v - x), F.devRef, m) + (x ? " (" + F.pct((v - x) / x * 100) + ")" : ""), v - x); }
       else if (c.famille === "epargne" && prev) { var q = prev.comptes.find(function (z) { return z.id === c.id; }); if (q) fin = F.delta(F.detail(Math.abs(v - P.calc.eur(d, c, q.valeur)), F.devRef, m), v - P.calc.eur(d, c, q.valeur)); }
-      h += '<tr><td>' + (L.length ? '<button class="btn" style="padding:0 7px;margin-right:6px" data-act="plie" data-id="' + F.esc(c.id) + '">⌄</button>' : "") + '<i class="pastille" style="background:' + P.charts.couleur(d, c) + '"></i>' + F.esc(c.nom) + ' <span class="discret">' + F.esc(P.typeLabel(c.type)) + "</span>" + objMini(c, e) + "</td><td>" +
-        P.ui.valeurEditable(E, c, F.detail(e.valeur, c.devise, m), dernier) + (c.devise !== F.devRef ? '<div class="discret">' + (P.calc.versRef(1, c.devise, d.profil) === null ? "≈ ?" : "≈ " + F.gros(v)) + "</div>" : "") + "</td><td>" + ver + "</td><td>" + fin + "</td><td>" + majCell(c) + "</td><td>" + (c.dateCloture ? "" : (c.famille === "investissement" && dernier ? '<button class="btn mini" data-act="lignes" data-id="' + F.esc(c.id) + '">' + F.esc(t("gererLignes")) + '</button> ' : "") + '<button class="btn mini" data-act="cmpt" data-id="' + F.esc(c.id) + '" aria-label="' + F.esc(t("actions")) + '">⋯</button>') + "</td></tr>";
+      else if (ea) fin = F.delta(F.detail(Math.abs(ea.ec), c.devise, m) + (ea.pct == null ? "" : " (" + F.pct(ea.pct) + ")"), ea.ec) + '<div class="discret">' + F.esc(t("depuisAchat")) + "</div>";
+      var tipPv = c.famille === "investissement" && (c.devise !== F.devRef || d.mouvements.some(function (z) { return z.compteId === c.id && z.devise && z.devise !== F.devRef; })) ? ' title="' + F.esc(t("tipPlusValueTaux")) + '"' : "";
+      h += '<tr' + (c.horsTotal ? ' class="hors-total"' : "") + '><td>' + (L.length ? '<button class="btn" style="padding:0 7px;margin-right:6px" data-act="plie" data-id="' + F.esc(c.id) + '">⌄</button>' : "") + '<i class="pastille" style="background:' + P.charts.couleur(d, c) + '"></i>' + F.esc(c.nom) + ' <span class="discret">' + F.esc(P.typeLabel(c.type)) + "</span>" + P.ui.pastilleHors(c) + (P.ui.detentionTexte(c, auj) ? '<div class="discret">' + F.esc(P.ui.detentionTexte(c, auj)) + "</div>" : "") + objMini(c, e) + "</td><td>" +
+        P.ui.valeurEditable(E, c, F.detail(e.valeur, c.devise, m), dernier) + (c.devise !== F.devRef ? '<div class="discret">' + (P.calc.versRef(1, c.devise, d.profil) === null ? "≈ ?" : "≈ " + F.gros(v)) + "</div>" : "") + "</td><td>" + ver + "</td><td" + tipPv + ">" + fin + "</td><td>" + majCell(c) + "</td><td>" + (c.dateCloture ? "" : (c.famille === "investissement" && dernier ? '<button class="btn mini" data-act="lignes" data-id="' + F.esc(c.id) + '">' + F.esc(t("gererLignes")) + '</button> ' : "") + '<button class="btn mini" data-act="cmpt" data-id="' + F.esc(c.id) + '" aria-label="' + F.esc(t("actions")) + '">⋯</button>') + "</td></tr>";
       var somme = L.reduce(function (x, l) { return x + l.val; }, 0);
       L.forEach(function (l, i) {
         var w = somme ? l.val / somme * 100 : 0, esp = P.calc.estEspeces(l), k = P.saisie.cleLigne(l, i), inclus = !!c.modeLignes;   // poids dans le compte : la somme fait 100 %
@@ -122,11 +153,14 @@ P.ui = {
   },
   cartes: function (E, s, snaps, dernier) {
     var d = E.d, F = P.format, t = P.t, m = d.profil.centimes, prev = snaps[snaps.indexOf(s) - 1], auj = F.aujourdhui(), retard = dernier ? P.calc.comptesEnRetard(d, auj) : [], h = "";
-    s.comptes.forEach(function (e) {
+    var derFam = null;
+    P.ui.ordonnes(d, s).forEach(function (e) {
       var c = P.calc.compte(d, e.id); if (!c) return;
-      var v = P.calc.eur(d, c, e.valeur), L = dernier ? P.calc.lignes(d, c.id) : [], ver = null, fin = "", id = F.esc(c.id), couleur = P.charts.couleur(d, c), ds = P.calc.derniereSaisie(d, c.id, s.date);
-      if (c.famille === "investissement") { var x = P.calc.verseRef(d, c, s.date); ver = F.detail(x, F.devRef, m); fin = F.delta(F.detail(Math.abs(v - x), F.devRef, m) + (x ? " (" + F.pct((v - x) / x * 100) + ")" : ""), v - x); }
+      if (c.famille !== derFam) { derFam = c.famille; h += '<h3 class="sup-grp">' + F.esc(t("fam_" + c.famille)) + "</h3>"; }
+      var v = P.calc.eur(d, c, e.valeur), L = dernier ? P.calc.lignes(d, c.id) : [], ver = null, fin = "", ea = P.ui.ecartAchat(c, e.valeur), id = F.esc(c.id), couleur = P.charts.couleur(d, c), ds = P.calc.derniereSaisie(d, c.id, s.date);
+      if (c.famille === "investissement" && !(c.horsTotal && !P.calc.verseRef(d, c, s.date))) { var x = P.calc.verseRef(d, c, s.date); ver = F.detail(x, F.devRef, m); fin = F.delta(F.detail(Math.abs(v - x), F.devRef, m) + (x ? " (" + F.pct((v - x) / x * 100) + ")" : ""), v - x); }
       else if (c.famille === "epargne" && prev) { var q = prev.comptes.find(function (z) { return z.id === c.id; }); if (q) fin = F.delta(F.detail(Math.abs(v - P.calc.eur(d, c, q.valeur)), F.devRef, m), v - P.calc.eur(d, c, q.valeur)); }
+      if (ea) fin = F.delta(F.detail(Math.abs(ea.ec), c.devise, m) + (ea.pct == null ? "" : " (" + F.pct(ea.pct) + ")"), ea.ec);
       var etranger = c.devise !== F.devRef, conv = etranger ? (P.calc.versRef(1, c.devise, d.profil) === null ? "≈ ?" : "≈ " + F.gros(v)) : "";
       var det = "";
       if (ver != null) det += "<div><span>" + t("verse") + "</span><b>" + ver + "</b></div>";
@@ -143,9 +177,9 @@ P.ui = {
       }
       if (L.length && !c.dateCloture) det += '<button class="btn" data-act="lignes" data-id="' + id + '">' + F.esc(t("gererLignes")) + "</button>";
       var ouvert = !!det && !!P.ui.deplies[c.id], nom = F.esc(c.nom);
-      var sous = F.esc(P.typeLabel(c.type)) + " · " + t("majCol") + " " + (ds ? F.dateCourte(ds) : "—") + (retard.indexOf(c.id) >= 0 ? ' <i class="pt-ambre" title="' + F.esc(t("comptesRetard")) + '"></i>' : "");
+      var sous = F.esc(P.typeLabel(c.type)) + P.ui.pastilleHors(c) + (P.ui.detentionTexte(c, auj) ? " · " + F.esc(P.ui.detentionTexte(c, auj)) : "") + " · " + t("majCol") + " " + (ds ? F.dateCourte(ds) : "—") + (retard.indexOf(c.id) >= 0 ? ' <i class="pt-ambre" title="' + F.esc(t("comptesRetard")) + '"></i>' : "");
       var tete = '<span class="sup-ico" style="--c:' + couleur + '">' + P.ui.icone(c.famille) + '</span><span class="sup-nom"><b>' + nom + '</b><span class="discret">' + sous + '</span></span><span class="sup-val"><b>' + F.detail(e.valeur, c.devise, m) + "</b>" + (fin ? '<span class="sup-pv">' + fin + "</span>" : "") + "</span>";
-      h += '<div class="sup" data-id="' + id + '"><div class="sup-ligne">' +
+      h += '<div class="sup' + (c.horsTotal ? " hors-total" : "") + '" data-id="' + id + '"><div class="sup-ligne">' +
         (det ? '<button class="sup-tete" data-act="plie" data-id="' + id + '" data-nom="' + nom + '" aria-expanded="' + ouvert + '" aria-label="' + F.esc(t(ouvert ? "detailMasquer" : "detailAfficher", { x: c.nom })) + '">' + tete + "</button>" : '<div class="sup-tete">' + tete + "</div>") +
         (c.dateCloture || !dernier ? "" : '<button class="btn sup-edit" data-act="saisieRapide" data-id="' + id + '" aria-label="' + F.esc(t("saisieEditer", { x: c.nom })) + '">✎</button>') +
         (c.dateCloture ? "" : '<button class="btn sup-menu" data-act="cmpt" data-id="' + id + '" aria-label="' + F.esc(t("actionsDe", { x: c.nom })) + '">⋯</button>') + "</div>" +
@@ -154,17 +188,20 @@ P.ui = {
     });
     document.getElementById("cartes").innerHTML = h;
   },
-  // Carte « Autre » : matériel / autres supports, puis actifs suivis hors total du relevé
+  // Carte « Autre / suivi à part » : biens personnels (écart depuis l'achat, durée de détention) et supports suivis à part de toute famille.
+  // Les supports suivis à part gardent leur devise d'origine, avec l'équivalent converti ; ils ne comptent dans aucun total.
   autre: function (d, s) {
-    var F = P.format, t = P.t, h = "<h2>" + t("autre") + "</h2>";
-    s.comptes.forEach(function (e) {
-      var c = P.calc.compte(d, e.id); if (!c || c.famille !== "autre") return;
-      var v = P.calc.eur(d, c, e.valeur), ec = c.prixAchat != null ? e.valeur - c.prixAchat : null;
-      h += '<div class="autre-ligne"><span>' + F.esc(c.nom) + ' <span class="discret">' + F.esc(P.typeLabel(c.type)) + "</span>" +
-        (ec == null ? "" : '<div class="discret">' + t("depuisAchat") + " " + F.delta(F.gros(Math.abs(ec), c.devise) + (c.prixAchat ? " (" + F.pct(ec / c.prixAchat * 100) + ")" : ""), ec) + "</div>") + "</span><b>" + F.gros(v) + "</b></div>";
+    var F = P.format, t = P.t, per = P.calc.perimetre(d.profil), auj = F.aujourdhui(), h = "", n = 0;
+    P.ui.ordonnes(d, s).forEach(function (e) {
+      var c = P.calc.compte(d, e.id); if (!c || !(c.famille === "autre" || c.horsTotal)) return; n++;
+      var v = P.calc.eur(d, c, e.valeur), ea = P.ui.ecartAchat(c, e.valeur), det = P.ui.detentionTexte(c, auj), etranger = c.devise !== F.devRef;
+      var ligneAchat = ea ? t("depuisAchat") + " " + F.delta(F.gros(Math.abs(ea.ec), c.devise) + (ea.pct == null ? "" : " (" + F.pct(ea.pct) + ")"), ea.ec) + (det ? " · " + F.esc(det) : "") : (det ? F.esc(det) : "");
+      var etiq = c.horsTotal ? P.ui.pastilleHors(c) : (c.famille === "autre" && !per.autre ? ' <span class="pastille-hors">' + F.esc(t("nonCompte")) + "</span>" : "");
+      h += '<div class="autre-ligne"><span>' + F.esc(c.nom) + ' <span class="discret">' + F.esc(P.typeLabel(c.type)) + "</span>" + etiq +
+        (ligneAchat ? '<div class="discret">' + ligneAchat + "</div>" : "") + (c.horsTotal && c.motifHorsTotal ? '<div class="discret">' + F.esc(c.motifHorsTotal) + "</div>" : "") + (c.note ? '<div class="discret">' + F.esc(c.note) + "</div>" : "") +
+        "</span><b>" + F.gros(e.valeur, c.devise) + (etranger ? '<div class="discret">' + (P.calc.versRef(1, c.devise, d.profil) === null ? "≈ ?" : "≈ " + F.gros(v)) + "</div>" : "") + "</b></div>";
     });
-    (s.horsTotal || []).forEach(function (x, i) { h += (i ? "" : '<p class="discret" style="margin:14px 0 0">' + t("horsTotal") + "</p>") + '<div class="autre-ligne"><span>' + F.esc(x.nom) + '<div class="discret">' + F.esc(x.details || "") + "</div></span><b>" + F.gros(x.valeur, x.devise) + "</b></div>"; });
-    document.getElementById("carteAutre").innerHTML = h;
+    var el = document.getElementById("carteAutre"); el.hidden = !n; el.innerHTML = n ? "<h2>" + t("carteAutre") + "</h2>" + h : "";
   },
   // Bandeau « Enregistré · Annuler » pendant 8 secondes
   // bouton = { txt, act } pour remplacer « Annuler » (ex. « Restaurer l'état précédent »)

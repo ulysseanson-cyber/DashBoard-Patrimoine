@@ -19,12 +19,17 @@ P.calc = {
     var u = {};
     (etat.comptes || []).forEach(function (c) { if (c.devise) u[c.devise] = 1; });
     (etat.revenus || []).forEach(function (r) { if (r.devise) u[r.devise] = 1; });
-    (etat.snapshots || []).forEach(function (s) { (s.horsTotal || []).forEach(function (x) { if (x.devise) u[x.devise] = 1; }); });
+    (etat.mouvements || []).forEach(function (m) { if (m.devise) u[m.devise] = 1; });   // 7D : un mouvement garde sa devise d'origine
     return Object.keys(u).sort();
   },
   // Devises utilisées (hors référence) dont le taux est absent ou invalide
   devisesSansTaux: function (profil, etat) {
     return P.calc.devisesUtilisees(etat).filter(function (c) { return c !== P.calc.deviseRef(profil) && P.calc.versRef(1, c, profil) === null; });
+  },
+  // 7D : devises utilisées (hors référence) dont le taux a une date (tauxDate) vieille de plus de 60 jours
+  tauxAnciens: function (profil, etat, aujourdhui) {
+    var td = profil.tauxDate || {}, ref = P.calc.deviseRef(profil), lim = P.config.periSeuilTauxJours;
+    return P.calc.devisesUtilisees(etat).filter(function (c) { return c !== ref && typeof td[c] === "string" && td[c] && P.calc.versRef(1, c, profil) !== null && P.calc.jours(td[c], aujourdhui) > lim; });
   },
   // Liste des devises à renseigner : taux ≤ 0 ou non fini, ou taux absent pour une devise utilisée (liste vide = tout est valide)
   validerTaux: function (profil, devisesUtilisees) {
@@ -33,30 +38,78 @@ P.calc = {
     (devisesUtilisees || []).forEach(function (c) { if (c !== ref && liste.indexOf(c) < 0 && !(typeof taux[c] === "number" && isFinite(taux[c]) && taux[c] > 0)) liste.push(c); });
     return liste;
   },
-  // Total versé d'un compte (mouvements en devise du compte) converti en devise de référence
-  verseRef: function (d, c, date) { return P.calc.versRef(P.calc.verse(d, c.id, date), c.devise, d.profil) || 0; },
-  // Mouvements convertis en devise de référence (pour le rythme réel des objectifs)
-  mouvementsRef: function (d) { return d.mouvements.map(function (m) { var c = P.calc.compte(d, m.compteId); return Object.assign({}, m, { montant: P.calc.versRef(m.montant, c ? c.devise : null, d.profil) || 0 }); }); },
-  // Totaux par famille d'un relevé ; sans matériel, la famille « autre » sort du patrimoine
-  totaux: function (d, s, avecMat) {
-    var t = { epargne: 0, investissement: 0, autre: 0 };
-    s.comptes.forEach(function (e) { var c = P.calc.compte(d, e.id); if (c) t[c.famille] += P.calc.eur(d, c, e.valeur); });
-    t.patrimoine = t.epargne + t.investissement + (avecMat ? t.autre : 0);
-    return t;
+  /* ---- 7D : périmètre par famille, supports « hors total », conversions entre devises ---- */
+  // Périmètre du patrimoine : { epargne, investissement, autre, immobilier } (profil.perimetre). Ancienne forme tolérée : 2e argument booléen = « avec biens personnels ».
+  perimetre: function (profil, avecMat) {
+    var b = Object.assign({ epargne: true, investissement: true, autre: true }, profil && profil.perimetre);
+    if (typeof avecMat === "boolean") b.autre = avecMat; else if (avecMat && typeof avecMat === "object") b = Object.assign(b, avecMat);
+    b.immobilier = false; return b;
   },
-  // Total versé = somme des mouvements signés (retrait négatif), jusqu'à la date du relevé (id absent = tous les comptes)
+  // Un support entre-t-il dans les totaux ? Jamais s'il est suivi à part (horsTotal), quel que soit le périmètre ; sinon selon sa famille.
+  dansTotal: function (c, per) { return !!c && !c.horsTotal && per[c.famille] === true; },
+  // Supports actifs comptés dans le patrimoine (financier = sans la famille « autre »)
+  actifsTotal: function (d, financier) {
+    var per = P.calc.perimetre(d.profil); return P.calc.actifs(d).filter(function (c) { return P.calc.dansTotal(c, per) && (!financier || c.famille !== "autre"); });
+  },
+  // Convertit un montant d'une devise à une autre au taux fixe du profil (via la devise de référence) ; null si un taux manque
+  convertir: function (montant, de, vers, profil) {
+    if (!de || !vers || de === vers) return montant;
+    var r = P.calc.versRef(montant, de, profil); if (r === null) return null;
+    if (vers === P.calc.deviseRef(profil)) return r;
+    var t = profil && profil.taux ? profil.taux[vers] : null;
+    return typeof t === "number" && isFinite(t) && t > 0 ? r / t : null;
+  },
+  // Devise d'un mouvement : la sienne, à défaut celle de son compte
+  deviseMvt: function (d, m) { var c = P.calc.compte(d, m.compteId); return m.devise || (c ? c.devise : null); },
+  // Total versé d'un compte, dans la devise du compte : chaque mouvement est converti depuis sa propre devise (taux manquant : 0, signalé par le bandeau)
   verse: function (d, id, date) {
+    var c = id ? P.calc.compte(d, id) : null, vers = c ? c.devise : P.calc.deviseRef(d.profil);
     return d.mouvements.reduce(function (s, m) {
       if ((id && m.compteId !== id) || (date && m.date > date)) return s;
-      return s + m.montant;
+      return s + (P.calc.convertir(m.montant, P.calc.deviseMvt(d, m), vers, d.profil) || 0);
     }, 0);
   },
-  // Plus-value : famille investissement uniquement (valeur − total versé)
+  // Total versé converti en devise de référence : chaque mouvement part de sa propre devise, au taux fixe courant
+  verseRef: function (d, c, date) {
+    return d.mouvements.reduce(function (s, m) {
+      if (m.compteId !== c.id || (date && m.date > date)) return s;
+      return s + (P.calc.versRef(m.montant, m.devise || c.devise, d.profil) || 0);
+    }, 0);
+  },
+  // Mouvements convertis en devise de référence (pour le rythme réel des objectifs)
+  mouvementsRef: function (d) { return d.mouvements.map(function (m) { return Object.assign({}, m, { montant: P.calc.versRef(m.montant, P.calc.deviseMvt(d, m), d.profil) || 0 }); }); },
+  // Totaux par famille d'un relevé : seuls les supports comptés (pas les « hors total »). Le patrimoine additionne les familles du périmètre.
+  totaux: function (d, s, avecMat) {
+    var per = P.calc.perimetre(d.profil, avecMat), t = { epargne: 0, investissement: 0, autre: 0 };
+    s.comptes.forEach(function (e) { var c = P.calc.compte(d, e.id); if (c && !c.horsTotal) t[c.famille] = (t[c.famille] || 0) + P.calc.eur(d, c, e.valeur); });
+    t.patrimoine = Object.keys(t).filter(function (f) { return per[f] === true; }).reduce(function (a, f) { return a + t[f]; }, 0);
+    return t;
+  },
+  // Plus-value : famille investissement comptée uniquement (valeur − total versé)
   plusValue: function (d, s) {
-    var v = 0, ver = 0;
+    var v = 0, ver = 0, per = P.calc.perimetre(d.profil);
     s.comptes.forEach(function (e) { var c = P.calc.compte(d, e.id);
-      if (c && c.famille === "investissement") { v += P.calc.eur(d, c, e.valeur); ver += P.calc.verseRef(d, c, s.date); } });
+      if (c && c.famille === "investissement" && P.calc.dansTotal(c, per)) { v += P.calc.eur(d, c, e.valeur); ver += P.calc.verseRef(d, c, s.date); } });
     return { pv: v - ver, verse: ver, pct: ver ? (v - ver) / ver * 100 : null };
+  },
+  /* ---- 7D : biens personnels — date d'achat (l'année seule suffit) et durée de détention ---- */
+  // Texte saisi → { ok, iso } avec iso = "" | "AAAA" | "AAAA-MM" | "AAAA-MM-JJ" (accepte aussi jj/mm/aaaa et mm/aaaa)
+  dateAchat: function (brut) {
+    var x = String(brut == null ? "" : brut).trim(), m;
+    if (x === "") return { ok: true, iso: "" };
+    if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(x))) x = m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2);
+    else if ((m = /^(\d{1,2})\/(\d{4})$/.exec(x))) x = m[2] + "-" + ("0" + m[1]).slice(-2);
+    if (/^\d{4}$/.test(x)) return { ok: +x >= 1900 && +x <= 2200, iso: x };
+    if (/^\d{4}-\d{2}$/.test(x)) { var mo = +x.slice(5); return { ok: mo >= 1 && mo <= 12, iso: x }; }
+    return { ok: P.valid ? P.valid.dateOk(x) : /^\d{4}-\d{2}-\d{2}$/.test(x), iso: x };
+  },
+  // Durée de détention : { mois, approx } (approx = année seule : durée connue à l'année près) ; null si pas de date ou date dans le futur
+  detention: function (dateAchat, aujourdhui) {
+    if (!dateAchat) return null;
+    var p = String(dateAchat).split("-").map(Number), a = aujourdhui.split("-").map(Number), n;
+    if (p.length === 1) { n = (a[0] - p[0]) * 12; return n < 0 ? null : { mois: n, approx: true }; }
+    n = (a[0] - p[0]) * 12 + (a[1] - p[1]) - (p.length === 3 && a[2] < p[2] ? 1 : 0);
+    return n < 0 ? null : { mois: n, approx: false };
   },
   // Lignes d'un compte : si le cours manque, cours = valeur / quantité ; PV = qté×cours − qté×PRU
   lignes: function (d, id) {
@@ -116,7 +169,8 @@ P.calc = {
   },
   valeurPerimetre: function (d, perimetre) {
     var s = P.calc.snaps(d).pop(); if (!s) return 0;
-    return s.comptes.reduce(function (a, e) { var c = P.calc.compte(d, e.id); return c && (perimetre !== "financier" || c.famille !== "autre") ? a + P.calc.eur(d, c, e.valeur) : a; }, 0);
+    var per = P.calc.perimetre(d.profil);   // « total » suit le périmètre par famille ; « financier » ne compte jamais la famille « autre » ; un support hors total n'est jamais compté
+    return s.comptes.reduce(function (a, e) { var c = P.calc.compte(d, e.id); return c && P.calc.dansTotal(c, per) && (perimetre !== "financier" || c.famille !== "autre") ? a + P.calc.eur(d, c, e.valeur) : a; }, 0);
   },
   // Objectif épinglé : { id, o, nom, valeur, ids } ou null
   refObjectif: function (d, ep) {
@@ -124,7 +178,7 @@ P.calc = {
     if (ep === "global") {
       var o = d.objectif; if (!o) return null; var fin = o.perimetre === "financier";
       return { id: "global", o: o, nom: P.t(fin ? "patFinNom" : "patTotalNom"), valeur: P.calc.valeurPerimetre(d, o.perimetre),
-        ids: P.calc.actifs(d).filter(function (c) { return !fin || c.famille !== "autre"; }).map(function (c) { return c.id; }) };
+        ids: P.calc.actifsTotal(d, fin).map(function (c) { return c.id; }) };
     }
     var c = P.calc.compte(d, ep); if (!c || !c.objectif || c.dateCloture) return null;
     var dv = P.store.derniereValeur(d, ep);

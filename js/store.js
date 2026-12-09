@@ -4,7 +4,7 @@ P.store = {
   erreur: function (code, cle, vars) { var e = new Error(P.t(cle, vars)); e.code = code; return e; },
   vide: function () {
     return { schemaVersion: P.config.schemaVersion,
-      profil: { nom: "", langue: P.i18n.detecter(), theme: "dark", centimes: "petits", deviseRef: "EUR", taux: {}, tauxDate: {}, debutAffichage: "2025-01-01", rappelJours: 30, avecMateriel: true, objectifEpingle: null, anneeDebutRevenus: null, affichageEffort: "mensuel", derniereSauvegarde: null, modifsDepuisSauvegarde: 0, rappelSauvegardeJours: 30, exemple: false, donneesMaj: {}, synchro: null, revenusVue: { mode: "converti", periode: "annee", annee: P.format.anneeCourante() } },
+      profil: { nom: "", langue: P.i18n.detecter(), theme: "dark", centimes: "petits", deviseRef: "EUR", taux: {}, tauxDate: {}, debutAffichage: "2025-01-01", rappelJours: 30, perimetre: { epargne: true, investissement: true, autre: false, immobilier: false }, objectifEpingle: null, anneeDebutRevenus: null, affichageEffort: "mensuel", derniereSauvegarde: null, modifsDepuisSauvegarde: 0, rappelSauvegardeJours: 30, exemple: false, donneesMaj: {}, synchro: null, revenusVue: { mode: "converti", periode: "annee", annee: P.format.anneeCourante() } },
       comptes: [], lignes: [], snapshots: [], mouvements: [], revenus: [], objectif: null, repartitionCible: {}, supprimes: [] };
   },
   /* Migrations : chaque entrée fait passer un état de la version « de » à la version « vers ». Pour la prochaine évolution,
@@ -23,7 +23,9 @@ P.store = {
       if (typeof p.tauxDate === "string") p.tauxDate = { AUD: p.tauxDate }; else if (!p.tauxDate) delete p.tauxDate;   // la date du taux devient « par devise »
     } },
     // 7A : identifiant d'appareil, ids stables, maj / par / maj_incertaine sur chaque enregistrement, supprimes[] (voir fusion.js)
-    { de: 3, vers: 4, fn: function (e) { P.fusion.migrerV4(e); } }
+    { de: 3, vers: 4, fn: function (e) { P.fusion.migrerV4(e); } },
+    // 7D : périmètre par famille, supports « suivi à part » (horsTotal), valeurAchat (voir fusion.js)
+    { de: 4, vers: 5, fn: function (e) { P.fusion.migrerV5(e); } }
   ],
   // Amène un état à la version courante. Version supérieure : refusée. Un état déjà à jour n'est pas modifié (idempotent).
   migrer: function (etat) {
@@ -38,6 +40,10 @@ P.store = {
     var v = P.store.vide();
     Object.keys(v).forEach(function (k) { if (o[k] == null) o[k] = v[k]; });
     o.profil = Object.assign(v.profil, o.profil);
+    var per = o.profil.perimetre && typeof o.profil.perimetre === "object" ? o.profil.perimetre : {};   // 7D : périmètre par famille (immobilier : toujours faux)
+    o.profil.perimetre = { epargne: per.epargne !== false, investissement: per.investissement !== false, autre: per.autre != null ? !!per.autre : !!v.profil.perimetre.autre, immobilier: false };
+    delete o.profil.avecMateriel;
+    o.snapshots.forEach(function (s) { delete s.horsTotal; });
     if (!Array.isArray(o.supprimes)) o.supprimes = [];
     if (!o.profil.donneesMaj || typeof o.profil.donneesMaj !== "object") o.profil.donneesMaj = {};
     if (["dark", "light", "auto"].indexOf(o.profil.theme) < 0) o.profil.theme = "dark";
@@ -92,6 +98,8 @@ P.store = {
           return { id: a.id, valeur: a.valeur };
         }) });
     });
+    d.profil.perimetre.autre = true;   // l'ancien format comptait la famille « Autres » dans le patrimoine
+    P.fusion.migrerV5(d);   // ancien « horsTotal » de relevé → supports suivis à part
     var der = tri[tri.length - 1] || { comptes: [] };   // les lignes détaillées existent seulement au dernier relevé
     der.comptes.forEach(function (a) { (a.sousElements || []).forEach(function (se) { d.lignes.push({ compteId: a.id, nom: se.nom, quantite: 1, valeur: se.valeur }); }); });
     var types = { versement: "versement", retrait: "retrait", "intéressement": "interessement", "versement+abondement": "versement" };
@@ -145,10 +153,10 @@ P.store.ecrireSnapshot = function (d, date, modifs) {
   var sn = d.snapshots.find(function (s) { return s.date === date; });
   if (!sn) {
     var avant = P.calc.snaps(d).filter(function (s) { return s.date <= date; }), base = avant[avant.length - 1];
-    sn = { date: date, label: P.t("saisieDu", { d: P.format.date(date) }), comptes: [], horsTotal: [], passifs: null, saisis: [] };
+    sn = { date: date, label: P.t("saisieDu", { d: P.format.date(date) }), comptes: [], passifs: null, saisis: [] };
     if (base) {
       sn.comptes = JSON.parse(JSON.stringify(base.comptes)).filter(function (e) { var c = P.calc.compte(d, e.id); return c && !(c.dateCloture && c.dateCloture <= date); });
-      sn.horsTotal = JSON.parse(JSON.stringify(base.horsTotal || [])); sn.passifs = base.passifs || null;
+      sn.passifs = base.passifs || null;
     }
     d.snapshots.push(sn);
   }
@@ -159,8 +167,10 @@ P.store.ecrireSnapshot = function (d, date, modifs) {
 };
 // Mouvement signé + relevé du jour. Date antérieure au dernier relevé du compte : mouvement seul.
 // Création d'un mouvement signé (retrait négatif) : point unique, utilisé aussi par la saisie unifiée (saisie.js)
-P.store.ajouterMouvement = function (d, id, date, type, montant, note) {
-  var m = { date: date, compteId: id, type: type, montant: (type === "retrait" ? -1 : 1) * montant };
+// 7D : devise = devise du mouvement si elle diffère de celle du support (absente = celle du support) ; le montant est dans cette devise
+P.store.ajouterMouvement = function (d, id, date, type, montant, note, devise) {
+  var m = { date: date, compteId: id, type: type, montant: (type === "retrait" ? -1 : 1) * montant }, c = P.calc.compte(d, id);
+  if (devise && (!c || devise !== c.devise)) m.devise = devise;
   if (note) m.note = note; d.mouvements.push(m); return m;
 };
 P.store.mouvement = function (d, id, date, type, montant, valo) {

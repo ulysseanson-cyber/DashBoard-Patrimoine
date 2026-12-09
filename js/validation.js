@@ -1,7 +1,7 @@
 /* validation.js — validerEtat : contrôle strict d'un état avant import. Pure (aucun accès au DOM ni au stockage).
    Renvoie la liste des erreurs lisibles, chacune avec son chemin : « snapshots[3].comptes[1].valeur : nombre attendu ». */
 P.valid = (function () {
-  var t = P.t, FAMILLES = ["epargne", "investissement", "autre"], TYPES_MVT = ["versement", "retrait", "interessement"];
+  var t = P.t, FAMILLES = Object.keys(P.config.familles)   /* 7D : « immobilier » reste réservé (jamais proposé) */, TYPES_MVT = ["versement", "retrait", "interessement"];
 
   // Date AAAA-MM-JJ qui existe vraiment au calendrier (le 31 février est refusé)
   function dateOk(s) {
@@ -59,6 +59,10 @@ P.valid = (function () {
       devise(ch + ".devise", c.devise);
       date(ch + ".dateOuverture", c.dateOuverture);
       date(ch + ".dateCloture", c.dateCloture);
+      // 7D : suivi à part, biens personnels. dateAchat peut être partielle (« 2019 », « 2019-05 ») : l'année seule suffit
+      if (c.horsTotal != null && typeof c.horsTotal !== "boolean") ajouter(ch + ".horsTotal", "vValeur", c.horsTotal);
+      texte(ch + ".motifHorsTotal", c.motifHorsTotal); texte(ch + ".note", c.note); num(ch + ".valeurAchat", c.valeurAchat);
+      if (c.dateAchat != null && c.dateAchat !== "" && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(String(c.dateAchat))) ajouter(ch + ".dateAchat", "vDate");
     });
 
     // --- Relevés : dates valides, triés, comptes existants, valeurs finies ---
@@ -84,6 +88,7 @@ P.valid = (function () {
       if (typeof m.compteId !== "string" || !m.compteId) ajouter(ch + ".compteId", "vTexte"); else if (!ids[m.compteId]) ajouter(ch + ".compteId", "vRefCompte", m.compteId);
       if (TYPES_MVT.indexOf(m.type) < 0) ajouter(ch + ".type", "vValeur", m.type);
       num(ch + ".montant", m.montant, true);
+      devise(ch + ".devise", m.devise);   // 7D : devise propre du mouvement (facultative)
     });
 
     // --- Lignes de portefeuille ---

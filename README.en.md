@@ -23,6 +23,14 @@ One **“Update”** sheet does everything: a support's new value, a deposit / w
 - **Save** records and closes; **Save and next** keeps the date and returns to the account choice. Enter validates, Esc closes, “1,234.56” is accepted. After saving, **Undo** (message at the bottom) reverts the operation in one gesture.
 - A **deposit** raises the value *and* the total paid in: the gain does not move. A **new value alone** records a statement only (no transaction).
 
+## Account types, tracked separately, and native currency
+- **Three families**: *Savings*, *Investments* and *Personal belongings* (car, bike, computer, equipment, jewellery / watch…). The investment catalogue also offers *Superannuation (Australia)* and *Retirement / PER*.
+- **Tracked separately**: in “Add an account” or “Edit account”, choose **“Counted in net worth”** or **“Tracked separately, not counted”** (with an optional reason). A separately tracked account enters no total, pie chart, allocation or “total” goal; it shows in the **“Other / tracked separately”** card and in the table with a **“not in total”** badge, in its own currency plus a converted equivalent. All usual actions still work (update value, edit, close, delete).
+- **Personal belongings**: purchase price, purchase date (or just the year), estimated value, note. The app shows the **difference since purchase** (in money and %) and how long you have owned it, never an investment “gain”. The **“with personal belongings”** box decides whether they count towards your net worth.
+- **Native currency**: an account can be held in its own currency (e.g. Crypto in USD). In “Edit account”, changing the currency starts a wizard: past values converted at the current rate, before / after preview, confirmation, undoable in one gesture; transactions keep their original currency. If the rate is missing, the wizard points you to **Settings → Currencies**. In the “Update” sheet you type in the account's currency (converted equivalent shown) or pick **“Enter in: EUR”**.
+- Total paid in and gain for a foreign-currency account are **estimates**: they depend on the fixed rate you enter. A banner warns you when a rate in use is over 60 days old.
+- Data from an earlier version is migrated automatically (the old “outside total” lines become real accounts, nothing is lost).
+
 ## Backup and restore
 - Menu **⋯ → Export (JSON backup)**: downloads a `patrimoine_YYYY-MM-DD_HHMM.json` file (with a checksum). Keep it somewhere safe (USB stick, personal cloud).
 - Menu **⋯ → Import**: pick the file. The app checks it, shows a **summary** (profile, number of accounts, period, wealth…) compared with your current data, then asks you to confirm. **Import replaces everything** (no merge).

@@ -88,8 +88,9 @@ P.charts = {
       sources: present.map(function (s) { return { nom: s, couleur: C.fluxCouleur(ordre.indexOf(s)) }; }) };
   },
   // Courbe : patrimoine (trait plein + aire), investissement et épargne (pointillés). Le relevé affiché est entouré.
-  courbe: function (d, debut, avecMat, selDate) {
-    var C = P.charts, pts = P.calc.snaps(d).filter(function (s) { return s.date >= debut; }).map(function (s) { return { date: s.date, x: Date.parse(s.date), T: P.calc.totaux(d, s, avecMat) }; });
+  courbe: function (d, debut, per, selDate) {
+    var C = P.charts, pts = P.calc.snaps(d).filter(function (s) { return s.date >= debut; }).map(function (s) { return { date: s.date, x: Date.parse(s.date), T: P.calc.totaux(d, s, per) }; });
+    per = P.calc.perimetre(d.profil, per);   // 7D : une famille hors périmètre n'a pas de courbe
     function serie(k, label, col, plus) {
       return Object.assign({ label: label, borderColor: col, backgroundColor: col, tension: 0.28, borderWidth: 2, pointRadius: 3, pointHoverRadius: 6, data: pts.map(function (p) { return { x: p.x, y: p.T[k] }; }) }, plus);
     }
@@ -98,16 +99,16 @@ P.charts = {
       data: { datasets: [
         serie("patrimoine", P.t("pat"), pat, { borderWidth: 2.5, fill: true, backgroundColor: P.format.alpha(pat, 0.12),
           pointRadius: pts.map(function (p) { return p.date === selDate ? 6 : 4; }), pointBackgroundColor: pts.map(function (p) { return p.date === selDate ? C.css("--txt") : pat; }) }),
-        serie("investissement", P.t("inv"), C.css("--in-ligne"), { borderDash: [5, 5] }),
-        serie("epargne", P.t("ep"), C.css("--ep-a"), { borderDash: [2, 4] }) ] },
+        serie("investissement", P.t("inv"), C.css("--in-ligne"), { borderDash: [5, 5], hidden: !per.investissement }),
+        serie("epargne", P.t("ep"), C.css("--ep-a"), { borderDash: [2, 4], hidden: !per.epargne }) ] },
       options: { interaction: P.mobile && P.mobile.tactile() ? { mode: "nearest", axis: "x", intersect: false } : { mode: "index", intersect: false },   // toucher près de la courbe suffit, sans survol
         scales: C.axes({ x: { type: "linear", min: pts.length ? pts[0].x : undefined, max: pts.length ? pts[pts.length - 1].x : undefined, ticks: { maxTicksLimit: 6, callback: function (v) { return new Date(v).toLocaleDateString(P.format.loc(), { month: "short", year: "2-digit" }); } } } }),
         plugins: { legend: C.legende(), tooltip: { callbacks: { title: function (i) { return P.format.date(i[0].parsed.x); }, label: function (c) { return c.dataset.label + " : " + P.format.gros(c.raw.y); } } } } } });
   },
   // Anneau épais (le total est écrit au centre par ui.js) : une part par support, nuance de sa famille
-  camembert: function (d, s, avecMat) {
-    var C = P.charts, L = [], V = [], K = [];
-    s.comptes.forEach(function (e) { var c = P.calc.compte(d, e.id); if (!c || (c.famille === "autre" && !avecMat)) return;
+  camembert: function (d, s, per) {
+    var C = P.charts, L = [], V = [], K = []; per = P.calc.perimetre(d.profil, per);   // 7D : seuls les supports comptés (famille du périmètre, hors « suivi à part »)
+    s.comptes.forEach(function (e) { var c = P.calc.compte(d, e.id); if (!P.calc.dansTotal(c, per)) return;
       L.push(c.nom); V.push(P.calc.eur(d, c, e.valeur)); K.push(C.couleur(d, c)); });
     C.dessiner("gCamembert", { type: "doughnut", data: { labels: L, datasets: [{ data: V, backgroundColor: K, borderWidth: 0, hoverOffset: 7 }] },
       options: { cutout: P.mobile && P.mobile.tactile() ? "68%" : "76%", interaction: { mode: "nearest", intersect: !(P.mobile && P.mobile.tactile()) }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.label + " : " + P.format.gros(c.raw); } } } } } });

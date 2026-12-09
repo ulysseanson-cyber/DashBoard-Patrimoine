@@ -30,6 +30,7 @@ const FICHIERS = [
   "js/cible.js",
   "js/config.js",
   "js/csv.js",
+  "js/devise.js",
   "js/format.js",
   "js/fusion-ui.js",
   "js/fusion.js",

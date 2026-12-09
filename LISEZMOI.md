@@ -23,6 +23,14 @@ Une seule feuille **« Mettre à jour »** sert à tout : nouvelle valeur d'un s
 - **Valider** enregistre et ferme ; **Valider et suivant** garde la date et revient au choix du support. Entrée valide, Échap ferme, « 1 234,56 » est accepté. Après la saisie, **Annuler** (message en bas) défait l'opération en un geste.
 - Un **versement** augmente la valeur *et* le total versé : la plus-value ne bouge pas. Une **nouvelle valeur seule** n'enregistre qu'un relevé (aucun mouvement).
 
+## Types de supports, suivi à part et devise native
+- **Trois familles** : *Épargne*, *Placements* et *Biens personnels* (voiture, vélo, informatique, équipement, bijou / montre…). Le catalogue des placements propose aussi *Superannuation (Australie)* et *Retraite / PER*.
+- **Suivi à part** : dans « Ajouter un support » ou « Modifier le support », choisis **« Compté dans le patrimoine »** ou **« Suivi à part, non compté »** (avec un motif facultatif). Un support suivi à part n'entre dans aucun total, camembert, répartition ni objectif « total » ; il apparaît dans la carte **« Autre / suivi à part »** et dans le tableau avec une pastille **« hors total »**, en devise d'origine avec son équivalent converti. Tous les gestes habituels restent possibles (mettre à jour la valeur, modifier, clôturer, supprimer).
+- **Biens personnels** : prix d'achat, date (ou seulement l'année) d'achat, valeur estimée, note. L'appli affiche l'**écart depuis l'achat** (en € et en %) et la durée de détention, jamais une « plus-value ». La case **« avec biens personnels »** décide si les biens comptent dans le patrimoine.
+- **Devise native** : un support peut être tenu dans sa devise (ex. Crypto en USD). Dans « Modifier le support », changer la devise lance un assistant : valeurs passées converties au taux actuel, aperçu avant / après, confirmation, annulable d'un geste ; les mouvements gardent leur devise d'origine. Si le taux manque, l'assistant renvoie vers **Réglages → Devises**. Dans la feuille « Mettre à jour », tu tapes dans la devise du support (équivalent en € affiché) ou tu choisis **« Saisir en : EUR »**.
+- Le total versé et la plus-value d'un support en devise étrangère sont des **estimations** : elles dépendent du taux fixe que tu renseignes. Un bandeau te prévient quand un taux utilisé a plus de 60 jours.
+- Les données d'une version antérieure sont migrées automatiquement (les lignes « hors total » deviennent de vrais supports, rien n'est perdu).
+
 ## Sauvegarder et restaurer
 - Menu **⋯ → Exporter (sauvegarde JSON)** : télécharge un fichier `patrimoine_AAAA-MM-JJ_HHMM.json` (avec une somme de contrôle). Garde-le dans un endroit sûr (clé USB, cloud perso).
 - Menu **⋯ → Importer** : choisis le fichier. L'application contrôle le fichier, te montre un **récapitulatif** (profil, nombre de supports, période, patrimoine…) comparé à tes données actuelles, puis te demande de confirmer. **L'import remplace tout** (pas de fusion).

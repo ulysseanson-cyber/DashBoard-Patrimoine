@@ -28,7 +28,7 @@ P.i18n = (function () {
     reperCible: ["Le trait vertical marque la répartition cible.", "The vertical line marks the target allocation."],
     detail: ["Détail du patrimoine", "Wealth details"],
     brut: ["Patrimoine brut", "Gross wealth"],
-    avecMat: ["avec matériel", "with belongings"],
+    avecMat: ["avec biens personnels", "with personal belongings"],
     plusValue: ["Plus-value investissements", "Investment gain"],
     aucunObj: ["Aucun objectif épinglé", "No pinned goal"],
     rien: ["Rien à afficher", "Nothing to show"],
@@ -47,11 +47,13 @@ P.i18n = (function () {
     ep: ["Épargne", "Savings"],
     inv: ["Investissement", "Investments"],
     pat: ["Patrimoine", "Wealth"],
-    autre: ["Autre", "Other"],
+    autre: ["Biens personnels", "Personal belongings"],
+    typeAutre: ["Autre", "Other"],   // type « Autre » (nom libre) : à ne pas confondre avec la famille
     famEpargne: ["Épargne", "Savings"],
-    famInvestissement: ["Investissement", "Investments"],
-    famAutre: ["Autre", "Other"],
-    famAutreLong: ["Autre (suivi hors total)", "Other (tracked outside total)"],
+    famInvestissement: ["Placements", "Investments"],
+    fam_epargne: ["Épargne", "Savings"], fam_investissement: ["Placements", "Investments"], fam_autre: ["Biens personnels", "Personal belongings"],   // regroupement du détail (7D)
+    famAutre: ["Biens personnels", "Personal belongings"],
+    famAutreLong: ["Biens personnels", "Personal belongings"],
     horsTotal: ["Suivi hors total", "Tracked outside total"],
     support: ["Support", "Account"],
     valeur: ["Valeur", "Value"],
@@ -395,6 +397,7 @@ P.i18n = (function () {
     h_date: ["date", "date"], h_compte: ["compte", "account"], h_montant: ["montant", "amount"], h_ticker: ["ticker", "ticker"], h_quantite: ["quantite", "quantity"],
     h_pru: ["pru", "avg_cost"], h_cours: ["cours", "price"], h_annee: ["annee", "year"], h_mois: ["mois", "month"], h_source: ["source", "source"],
     h_montant_ref: ["montant_ref", "amount_ref"], h_note: ["note", "note"],
+    h_valeur_achat: ["valeur_achat", "purchase_value"], h_date_achat: ["date_achat", "purchase_date"], h_hors_total: ["hors_total", "outside_total"], h_motif_hors_total: ["motif_hors_total", "outside_total_reason"],
     bvTitre: ["Bienvenue dans Patrimoine", "Welcome to Patrimoine"],
     bvTexte: ["Tes données restent dans ce navigateur : rien n'est envoyé sur Internet. Choisis quelques réglages, puis comment démarrer.", "Your data stays in this browser: nothing is sent over the Internet. Pick a few settings, then how to get started."],
     bvDevise: ["Devise de référence (celle des totaux)", "Reference currency (used for totals)"],
@@ -488,7 +491,7 @@ P.i18n = (function () {
     fuC_nom: ["nom", "name"], fuC_ticker: ["code", "ticker"], fuC_quantite: ["quantité", "quantity"], fuC_pru: ["prix de revient", "cost basis"],
     fuC_cours: ["cours", "price"], fuC_valeur: ["valeur", "value"], fuC_dateCours: ["date du cours", "price date"], fuC_especes: ["espèces", "cash"],
     fuC_famille: ["famille", "family"], fuC_dateOuverture: ["ouverture", "opening"], fuC_dateCloture: ["clôture", "closing"],
-    fuC_prixAchat: ["prix d'achat", "purchase price"], fuC_dateAchat: ["date d'achat", "purchase date"], fuC_rappel: ["rappel", "reminder"],
+    fuC_valeurAchat: ["prix d'achat", "purchase price"], fuC_motifHorsTotal: ["motif du suivi à part", "reason for separate tracking"], fuC_dateAchat: ["date d'achat", "purchase date"], fuC_rappel: ["rappel", "reminder"],
     fuC_modeLignes: ["mode lignes", "lines mode"], fuC_objectif: ["objectif", "goal"], fuC_saisi: ["saisie", "entry"],
     fuC_horsTotal: ["hors total", "excluded from total"], fuC_passifs: ["passifs", "liabilities"],
     fuSaisi: ["saisie", "entered"], fuRecopie: ["recopiée", "copied"],
@@ -529,6 +532,39 @@ P.i18n = (function () {
     fuAppareilAide: ["Ce nom apparaît dans vos exports et dans l'historique des fusions (par exemple « Android · Chrome »).", "This name appears in your exports and in the merge history (for example \"Android · Chrome\")."],
     fuDerniere: ["Dernière fusion : avec {nom} le {d}", "Last merge: with {nom} on {d}"],
     /* ---- Saisie unifiée (7C) : erreurs, avertissements, message ---- */
+    /* ---- 7D : types de supports, suivi à part, biens personnels, devise native ---- */
+    carteAutre: ["Autre / suivi à part", "Other / tracked separately"],
+    pastilleHors: ["hors total", "not in total"],
+    nonCompte: ["non compté", "not counted"],
+    suiviLabel: ["Suivi", "Tracking"],
+    suiviCompte: ["Compté dans le patrimoine", "Counted in wealth"],
+    suiviApart: ["Suivi à part, non compté", "Tracked separately, not counted"],
+    motifHors: ["Motif (facultatif)", "Reason (optional)"],
+    biensNonComptes: ["Non compté dans le patrimoine tant que « avec biens personnels » est décoché.", "Not counted in wealth while \"with personal belongings\" is unticked."],
+    valeurEstimee: ["Valeur estimée actuelle", "Current estimated value"],
+    noteFacultative: ["Note (facultative)", "Note (optional)"],
+    dateAchatAnnee: ["Date ou année d'achat (facultative)", "Purchase date or year (optional)"],
+    dateAchatInvalide: ["Saisis une année (2019), un mois (05/2019) ou une date (12/05/2019).", "Enter a year (2019), a month (05/2019) or a date (12/05/2019)."],
+    detention: ["détenu depuis {x}", "owned for {x}"],
+    dureeAnMois: ["{a} an(s) {m} mois", "{a} yr {m} mo"], dureeAn: ["{a} an(s)", "{a} yr"], dureeMois: ["{m} mois", "{m} mo"], dureeMoins: ["moins d'un mois", "under a month"],
+    dureeApprox: ["≈ {x}", "≈ {x}"],
+    tauxAncien: ["Taux {x} ancien, vérifie-le", "{x} rate is out of date, please check it"],
+    tipPlusValueTaux: ["Estimation : dépend du taux de change fixe", "Estimate: depends on the fixed exchange rate"],
+    saisirEn: ["Saisir en", "Enter in"],
+    saisieEquiv: ["≈ {v}", "≈ {v}"],
+    saisieTaux: ["Taux : 1 {d} = {t} {r}", "Rate: 1 {d} = {t} {r}"],
+    saisieModifTaux: ["modifier le taux", "edit the rate"],
+    saisieE_taux_manquant: ["Le taux {x} est manquant : renseigne-le dans les réglages.", "The {x} rate is missing: set it in Settings."],
+    saisieLienTaux: ["Réglages → Devises", "Settings → Currencies"],
+    devTitre: ["Changer la devise de {x}", "Change the currency of {x}"],
+    devTexte: ["Les valeurs passées seront converties au taux actuel : {r}. Les mouvements gardent leur devise d'origine.", "Past values will be converted at the current rate: {r}. Transactions keep their original currency."],
+    devApercu: ["Dernière valeur : {a} → {b}", "Latest value: {a} → {b}"],
+    devDetail: ["{s} valeur(s) de relevé, {l} ligne(s) de portefeuille et {m} mouvement(s) concernés.", "{s} snapshot value(s), {l} portfolio line(s) and {m} transaction(s) affected."],
+    devConfirmer: ["Convertir", "Convert"],
+    devTauxManquant: ["Le taux {x} est manquant : renseigne-le avant de changer la devise.", "The {x} rate is missing: set it before changing the currency."],
+    devReglages: ["Réglages → Devises", "Settings → Currencies"],
+    msgDevise: ["Devise de {x} : {a} → {b}", "Currency of {x}: {a} → {b}"],
+    msgSupportModifie: ["Support modifié", "Account updated"],
     saisieE_rien: ["Rien à enregistrer.", "Nothing to save."],
     saisieE_compte_inconnu: ["Support inconnu.", "Unknown account."],
     saisieE_compte_cloture: ["Le support « {x} » est clôturé.", "Account \"{x}\" is closed."],
@@ -606,5 +642,7 @@ P.t = function (cle, vars) {
   if (v == null) { if (typeof console !== "undefined") console.warn("[i18n] clé inconnue : " + cle); return cle; }
   return P.i18n.sub(v, vars);
 };
-// Nom d'un type de support : les noms du catalogue restent tels quels, sauf « Autre » (traduit)
-P.typeLabel = function (ty) { return ty === "Autre" ? P.t("autre") : ty; };
+// Nom d'un type de support : les noms du catalogue restent tels quels, sauf « Autre » (traduit) et les types ajoutés en 7D (traduits en anglais)
+P.TYPES_EN = { "Superannuation (Australie)": "Superannuation (Australia)", "Retraite / PER": "Retirement / PER", "Véhicule": "Vehicle", "Vélo": "Bike", "Informatique": "Computing",
+  "Équipement": "Equipment", "Bijou / montre": "Jewellery / watch", "Matériel": "Gear", "Immobilier": "Real estate" };
+P.typeLabel = function (ty) { return ty === "Autre" ? P.t("typeAutre") : (P.i18n.langue === "en" && P.TYPES_EN[ty]) || ty; };

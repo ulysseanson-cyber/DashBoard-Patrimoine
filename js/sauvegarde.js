@@ -64,7 +64,7 @@ P.sauvegarde = (function () {
     var s = P.calc.snaps(d), der = s[s.length - 1], ref = P.calc.deviseRef(d.profil);
     return { nom: d.profil && d.profil.nom || "", supports: d.comptes.length, releves: s.length, debut: s.length ? s[0].date : null, fin: der ? der.date : null,
       mouvements: d.mouvements.length, revenus: d.revenus.length, ref: ref,
-      patrimoine: der ? P.calc.totaux(d, der, d.profil.avecMateriel).patrimoine : null };
+      patrimoine: der ? P.calc.totaux(d, der).patrimoine : null };
   }
 
   // ---------- Stockage des copies de sécurité (1 niveau) ----------

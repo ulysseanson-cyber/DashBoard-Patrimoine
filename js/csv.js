@@ -5,7 +5,7 @@ P.csv = (function () {
   var F = P.format, K = P.calc, t = P.t;
   var TABLES = ["supports", "historique", "mouvements", "lignes", "revenus"];
   var COLONNES = {
-    supports: ["id", "nom", "famille", "type", "devise", "valeur", "valeur_ref", "total_verse", "plus_value", "plus_value_pct", "date_ouverture", "derniere_maj", "objectif_cible", "cible_repartition_pct"],
+    supports: ["id", "nom", "famille", "type", "devise", "valeur", "valeur_ref", "total_verse", "plus_value", "plus_value_pct", "date_ouverture", "derniere_maj", "objectif_cible", "cible_repartition_pct", "valeur_achat", "date_achat", "hors_total", "motif_hors_total"],
     historique: ["date", "compte", "famille", "devise", "valeur", "valeur_ref"],
     mouvements: ["date", "compte", "type", "montant", "devise"],
     lignes: ["compte", "nom", "ticker", "quantite", "pru", "cours", "valeur", "plus_value"],
@@ -43,13 +43,14 @@ P.csv = (function () {
       if (der) K.actifs(d).forEach(function (c) {
         var e = der.comptes.find(function (x) { return x.id === c.id; }), val = e.valeur, ver = K.verse(d, c.id), inv = c.famille === "investissement";
         r.push([c.id, c.nom, c.famille, c.type, c.devise, val, enRef(d, val, c.devise), ver, inv ? val - ver : "", inv && ver ? (val - ver) / ver * 100 : "",
-          vide(c.dateOuverture), vide(K.derniereSaisie(d, c.id)), c.objectif ? vide(c.objectif.cible) : "", vide((d.repartitionCible || {})[c.id])]);
+          vide(c.dateOuverture), vide(K.derniereSaisie(d, c.id)), c.objectif ? vide(c.objectif.cible) : "", vide((d.repartitionCible || {})[c.id]),
+          c.famille === "autre" ? vide(c.valeurAchat) : "", c.famille === "autre" ? vide(c.dateAchat) : "", c.horsTotal ? 1 : "", vide(c.motifHorsTotal)]);
       });
     } else if (nom === "historique") {
       snaps.forEach(function (s) { s.comptes.forEach(function (e) { var c = K.compte(d, e.id) || {}; r.push([s.date, c.nom || e.id, vide(c.famille), vide(c.devise), e.valeur, c.devise ? enRef(d, e.valeur, c.devise) : ""]); }); });
     } else if (nom === "mouvements") {
       d.mouvements.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (m) {
-        var c = K.compte(d, m.compteId) || {}; r.push([m.date, c.nom || m.compteId, m.type, m.montant, vide(c.devise)]); });
+        var c = K.compte(d, m.compteId) || {}; r.push([m.date, c.nom || m.compteId, m.type, m.montant, vide(m.devise || c.devise)]); });   // 7D : devise propre du mouvement
     } else if (nom === "lignes") {
       d.comptes.forEach(function (c) { K.lignes(d, c.id).forEach(function (l) { r.push([c.nom, l.nom, vide(l.ticker), l.quantite, vide(l.pru), l.cours, l.val, vide(l.pv)]); }); });
     } else if (nom === "revenus") {
