@@ -77,8 +77,8 @@ P.calc = {
   },
   // Mois calendaires jusqu'à l'échéance (minimum 1), +1 si le jour de l'échéance dépasse celui d'aujourd'hui
   moisRestants: function (aujourdhui, echeance) {
-    var a = aujourdhui.split("-").map(Number), e = echeance.split("-").map(Number), n = Math.max(1, (e[0] - a[0]) * 12 + e[1] - a[1]);
-    return e[2] > a[2] ? n + 1 : n;
+    var a = aujourdhui.split("-").map(Number), e = echeance.split("-").map(Number), n = (e[0] - a[0]) * 12 + e[1] - a[1] + (e[2] > a[2] ? 1 : 0);
+    return Math.max(1, n);   // le minimum 1 s'applique APRÈS le +1 (7A) : 2026-12-13 depuis 2026-12-03 = 0 mois + 1 = 1
   },
   objectif: function (o) {
     var restant = Math.max(0, o.cible - o.valeur), r = { restant: restant, atteint: restant === 0, progression: o.cible > 0 ? Math.min(1, o.valeur / o.cible) : 1, echeanceDepassee: false };

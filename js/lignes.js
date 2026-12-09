@@ -16,6 +16,8 @@ P.lignes = (function () {
     var c = P.calc.compte(d, id), m = {}; if (!c.modeLignes) return;
     m[id] = r2(P.calc.sommeLignes(d, id)); P.store.ecrireSnapshot(d, P.store.dateMaj(d), m);
   }
+  // Désactive « valeur = somme des lignes » (annulable)
+  function passerEnDirect(E, id) { P.store.commit(function (d) { P.calc.compte(d, id).modeLignes = false; return t("msgValeurLibre"); }); }
   function gerer(E, id) {
     var d = E.d, c = P.calc.compte(d, id), ls = P.calc.lignes(d, id), dv = P.store.derniereValeur(d, id), somme = P.calc.sommeLignes(d, id);
     var b = ls.map(function (l, i) { return ["edit:" + i, l.nom + " — " + F.gros(l.val, c.devise)]; });
@@ -54,7 +56,7 @@ P.lignes = (function () {
   // Option « valeur du compte = somme des lignes » : écart ≤ 0,05 (devise du compte) absorbé par Espèces, sinon confirmation
   function basculer(E, id) {
     var d = E.d, c = P.calc.compte(d, id), dv = P.store.derniereValeur(d, id);
-    if (c.modeLignes) { P.store.commit(function (d) { P.calc.compte(d, id).modeLignes = false; return t("msgValeurLibre"); }); return gerer(E, id); }
+    if (c.modeLignes) { passerEnDirect(E, id); return gerer(E, id); }
     if (!de(d, id).length) return P.modales.ouvrir({ titre: t("modeLignes"), texte: esc(t("ajouteLignesD")) });
     var ecart = (dv ? dv.valeur : 0) - P.calc.sommeLignes(d, id), absorbe = Math.abs(ecart) <= 0.05;
     if (!absorbe && !confirm(t("confirmEcart", { e: F.detail(ecart, c.devise, "visibles").replace(/<[^>]+>/g, "") }))) return;
@@ -68,5 +70,5 @@ P.lignes = (function () {
     });
     gerer(E, id);
   }
-  return { gerer: gerer, ajouterEspeces: ajouterEspeces };
+  return { gerer: gerer, ajouterEspeces: ajouterEspeces, passerEnDirect: passerEnDirect };
 })();

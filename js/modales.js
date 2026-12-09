@@ -31,7 +31,7 @@ P.modales = (function () {
   function ouvrir(o) {
     fermer();
     var cible = el = document.createElement("div"); el.className = "modale-fond";
-    el.innerHTML = '<div class="modale' + (o.large ? " large" : "") + '" role="dialog" aria-modal="true" aria-label="' + esc(o.titre) + '"><div class="modale-tete"><b>' + esc(o.titre) + '</b><button class="btn mini fermer" data-m="fermer" aria-label="' + esc(t("fermer")) + '">✕</button></div><div class="modale-corps">' +
+    el.innerHTML = '<div class="modale' + (o.large ? " large" : "") + (o.classe ? " " + o.classe : "") + '" role="dialog" aria-modal="true" aria-label="' + esc(o.titre) + '"><div class="modale-tete"><b>' + esc(o.titre) + '</b><button class="btn mini fermer" data-m="fermer" aria-label="' + esc(t("fermer")) + '">✕</button></div><div class="modale-corps">' +
       (o.texte ? '<p class="discret" style="margin:0">' + o.texte + "</p>" : "") +
       (o.boutons || []).map(function (b) { return '<button class="btn choix" data-m="choix" data-v="' + esc(b[0]) + '">' + esc(b[1]) + "</button>"; }).join("") +
       (o.champs || []).map(champHTML).join("") + (o.corps || "") + '<div class="err err-global" role="alert"></div></div>' +
@@ -94,31 +94,12 @@ P.modales = (function () {
       });
     } });
   }
-  function mouvement(E, idPre) {
-    var d = E.d, actifs = P.calc.actifs(d);
-    if (!actifs.length) return ouvrir({ titre: t("mouvement"), texte: esc(t("ajouteSupportD")) });
-    ouvrir({ titre: t("mouvement"), ok: t("enregistrerBtn"), champs: [
-      { id: "compte", label: t("compte"), type: "select", options: actifs.map(function (c) { return [c.id, c.nom]; }), valeur: idPre || actifs[0].id },
-      { id: "date", label: t("date"), type: "date", valeur: P.format.aujourdhui(), requis: 1 },
-      { id: "type", label: t("type"), type: "select", options: [["versement", t("mvVersement")], ["retrait", t("mvRetrait")], ["interessement", t("mvInteressement")]] },
-      { id: "montant", label: t("montant"), type: "nombre", requis: 1, verifier: function (v) { return v <= 0 ? t("montantPositif") : ""; } },
-      { id: "valo", label: t("valoJourOpt"), type: "nombre" }],
-    onOk: function (v) { P.store.commit(function (d) { return P.store.mouvement(d, v.compte, v.date, v.type, v.montant, v.valo); }); },
-    apres: function (m) {   // champ valorisation réservé aux investissements ; avertissement (sans blocage) si retrait > valeur
-      var sel = m.querySelector('[data-champ="compte"]'), typ = m.querySelector('[data-champ="type"]'), mt = m.querySelector('[data-champ="montant"]'), warn = document.createElement("div");
-      warn.className = "warn"; m.querySelector('[data-wrap="montant"]').appendChild(warn);
-      function maj() {
-        var c = P.calc.compte(d, sel.value), dv = P.store.derniereValeur(d, sel.value), x = P.format.nombre(mt.value);
-        m.querySelector('[data-wrap="valo"]').hidden = !(c && c.famille === "investissement");
-        warn.textContent = typ.value === "retrait" && x != null && dv && x > dv.valeur ? t("retraitDepasse", { v: P.format.gros(dv.valeur, c.devise) }) : "";
-      }
-      [sel, typ, mt].forEach(function (x) { x.addEventListener("input", maj); x.addEventListener("change", maj); }); maj();
-    } });
-  }
+  // 7C : les anciennes fenêtres « Mouvement » et « Valeur » sont remplacées par la feuille « Mettre à jour » (saisie-ui.js)
+  function mouvement(E, idPre) { P.saisieUi.ouvrir(E, { compteId: idPre, mode: "mouvement" }); }
   function menuCompte(E, id) {
     var c = P.calc.compte(E.d, id); if (!c) return;
-    ouvrir({ titre: c.nom, boutons: [["mouv", t("mouvement")]].concat(c.famille === "investissement" ? [["lignes", t("gererLignes")]] : [], c.famille !== "autre" ? [["obj", t("objectif")]] : [], [["modif", t("modifierCompte")], ["clot", t("cloturer")], ["suppr", t("supprimerCompte")]]), onChoix: function (a) {
-      if (a === "obj") P.objectifs.ouvrir(E, id); else if (a === "lignes") P.lignes.gerer(E, id); else if (a === "mouv") mouvement(E, id); else if (a === "modif") modifier(E, c); else if (a === "clot") clore(E, c); else supprimer(E, c);
+    ouvrir({ titre: c.nom, boutons: [["maj", t("saisieMajValeur")], ["mouv", t("saisieMouvement")]].concat(c.famille === "investissement" ? [["lignes", t("gererLignes")]] : [], c.famille !== "autre" ? [["obj", t("objectif")]] : [], [["modif", t("modifierCompte")], ["clot", t("cloturer")], ["suppr", t("supprimerCompte")]]), onChoix: function (a) {
+      if (a === "obj") P.objectifs.ouvrir(E, id); else if (a === "lignes") P.lignes.gerer(E, id); else if (a === "mouv") mouvement(E, id); else if (a === "maj") P.saisieUi.ouvrir(E, { compteId: id, mode: "valeur" }); else if (a === "modif") modifier(E, c); else if (a === "clot") clore(E, c); else supprimer(E, c);
     } });
   }
   function modifier(E, c) {

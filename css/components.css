@@ -120,3 +120,58 @@ body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(saf
 @media(max-width:540px){.bandeau-bas{bottom:calc(64px + env(safe-area-inset-bottom,0px))}#banMaj:not([hidden]) ~ #banSauv{bottom:calc(116px + env(safe-area-inset-bottom,0px))}}
 /* Petit écran : la fenêtre occupe l'écran et SON CORPS défile (sinon les Réglages dépassaient et « Enregistrer » restait hors d'atteinte) */
 @media(max-width:540px){.modale-fond{grid-template-rows:minmax(0,1fr)}.modale-corps{min-height:0}}
+/* ---- Fusion entre appareils (7A) ---- */
+.fu-modes{display:grid;gap:8px}
+.fu-mode,.fu-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--bord);border-radius:12px;padding:10px 12px;cursor:pointer;background:var(--bg)}
+.fu-mode input,.fu-opt input{margin-top:3px;flex-shrink:0;width:auto}
+.fu-mode:has(input:checked),.fu-opt:has(input:checked){border-color:var(--in-a);box-shadow:0 0 0 1px var(--in-a) inset}
+.fu-mode span,.fu-opt span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.fu-mode small,.fu-opt small{color:var(--txt2);font-size:12px}
+.fu-origine{margin:0;font-size:13px;color:var(--txt2)}
+.fu-compteurs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.fu-cpt{border:1px solid var(--bord);border-radius:12px;padding:8px 6px;text-align:center;display:grid;gap:2px}
+.fu-cpt b{font-size:20px}.fu-cpt span{font-size:12px;color:var(--txt2);overflow-wrap:anywhere}
+.fu-cpt.fu-alerte{border-color:var(--au-a)}.fu-cpt.fu-alerte b{color:var(--au-txt)}
+.fu-pat{margin:0;font-weight:600;overflow-wrap:anywhere}
+.fu-detail{font-size:13px;border:1px solid var(--bord);border-radius:12px;padding:8px 12px}
+.fu-detail summary{cursor:pointer;color:var(--txt2)}
+.fu-detail h4{margin:10px 0 4px;font-size:13px}.fu-detail ul{margin:0;padding-left:18px;display:grid;gap:3px;overflow-wrap:anywhere}
+.fu-liste{display:grid;gap:12px}
+.fu-conf{display:grid;gap:6px}.fu-lib{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.fu-tout{display:flex;gap:6px;flex-wrap:wrap;margin-right:auto}
+@media(max-width:540px){.fu-compteurs{grid-template-columns:repeat(2,1fr)}}
+/* ---- Saisie unifiée (7C) ---- */
+.saisir-zone{position:relative}.menu-saisir{left:0;right:auto}
+.menu-sep{height:1px;background:var(--bord);margin:4px 6px}
+.modale.saisie{width:min(520px,100%)}
+.sa{display:grid;gap:12px}
+.sa-liste{display:grid;gap:6px;max-height:50vh;max-height:50dvh;overflow:auto}
+.sa-sup{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:var(--bg);border:1px solid var(--bord);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:44px}
+.sa-sup:hover,.sa-sup:focus-visible{border-color:var(--in-a)}
+.sa-sup>span:last-child{white-space:nowrap}
+.sa-sel{display:flex;justify-content:space-between;align-items:center;gap:10px}.sa-sel .discret{font-size:12px;overflow-wrap:anywhere}
+.sa-sec{display:grid;gap:8px;border:1px solid var(--bord);border-radius:12px;padding:12px}
+.sa-sec h4{margin:0;font-size:13px;color:var(--txt2);font-weight:600}
+.sa-sec[hidden],.sa-plus[hidden]{display:none}
+.sa-plus{justify-self:start;font-size:14px;padding:6px 0}
+.sa-sens{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sa-sens-opt{display:flex;align-items:center;justify-content:center;border:1px solid var(--bord);border-radius:10px;padding:8px 6px;cursor:pointer;font-size:13px;text-align:center;min-height:40px;background:var(--bg)}
+.sa-sens-opt input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.sa-sens-opt:has(input:checked){border-color:var(--in-a);box-shadow:0 0 0 1px var(--in-a) inset;font-weight:600}
+.sa-sens-opt:has(input:focus-visible){outline:2px solid var(--in-a);outline-offset:1px}
+.sa-ligne{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px;align-items:center}
+.sa-ligne label{overflow-wrap:anywhere;font-size:13px}.sa-ligne input{width:100%}
+.sa-total{font-size:13px;color:var(--txt2);padding-top:4px;border-top:1px dashed var(--bord)}.sa-total b{color:var(--txt)}
+.sa-bas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sa-avert:empty,.sa-apercu:empty{display:none}.sa-avert{display:grid;gap:6px;font-size:13px}
+.sa-avert .err,.sa-avert .warn{margin:0}
+.sa-apercu{display:grid;gap:4px;border:1px solid var(--bord);border-radius:12px;padding:10px 12px;font-size:13px;background:var(--bg)}
+.sa-apercu>div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.sa-apercu>div>span{color:var(--txt2)}.sa-apercu b{text-align:right;overflow-wrap:anywhere}
+input.invalide{border-color:var(--perte)}
+/* Édition directe dans le détail : valeur et cours = boutons discrets, crayon au survol (PC) */
+.val-edit,.cours-edit{background:none;border:0;padding:2px 4px;margin:-2px -4px;font:inherit;color:inherit;cursor:pointer;border-radius:6px;display:inline-flex;align-items:baseline;gap:4px;text-align:inherit}
+.val-edit:hover,.cours-edit:hover,.val-edit:focus-visible,.cours-edit:focus-visible{background:var(--bord)}
+.crayon{font-size:.8em;opacity:0;color:var(--txt2)}.val-edit:hover .crayon,.cours-edit:hover .crayon,.val-edit:focus-visible .crayon,.cours-edit:focus-visible .crayon{opacity:1}
+.cours-in{width:96px;background:var(--bg);border:1px solid var(--in-a);border-radius:8px;padding:3px 6px;font:inherit}
+.sup-edit{flex:none;width:44px;padding:0;font-size:16px;line-height:1}
+.sa-direct{justify-self:start;font-size:13px}

@@ -4,8 +4,8 @@ P.store = {
   erreur: function (code, cle, vars) { var e = new Error(P.t(cle, vars)); e.code = code; return e; },
   vide: function () {
     return { schemaVersion: P.config.schemaVersion,
-      profil: { nom: "", langue: P.i18n.detecter(), theme: "dark", centimes: "petits", deviseRef: "EUR", taux: {}, tauxDate: {}, debutAffichage: "2025-01-01", rappelJours: 30, avecMateriel: true, objectifEpingle: null, anneeDebutRevenus: null, affichageEffort: "mensuel", derniereSauvegarde: null, modifsDepuisSauvegarde: 0, rappelSauvegardeJours: 30, exemple: false, revenusVue: { mode: "converti", periode: "annee", annee: P.format.anneeCourante() } },
-      comptes: [], lignes: [], snapshots: [], mouvements: [], revenus: [], objectif: null, repartitionCible: {} };
+      profil: { nom: "", langue: P.i18n.detecter(), theme: "dark", centimes: "petits", deviseRef: "EUR", taux: {}, tauxDate: {}, debutAffichage: "2025-01-01", rappelJours: 30, avecMateriel: true, objectifEpingle: null, anneeDebutRevenus: null, affichageEffort: "mensuel", derniereSauvegarde: null, modifsDepuisSauvegarde: 0, rappelSauvegardeJours: 30, exemple: false, donneesMaj: {}, synchro: null, revenusVue: { mode: "converti", periode: "annee", annee: P.format.anneeCourante() } },
+      comptes: [], lignes: [], snapshots: [], mouvements: [], revenus: [], objectif: null, repartitionCible: {}, supprimes: [] };
   },
   /* Migrations : chaque entrée fait passer un état de la version « de » à la version « vers ». Pour la prochaine évolution,
      ajouter UNE entrée ici (et monter P.config.schemaVersion) ; migrer() les applique dans l'ordre. */
@@ -21,7 +21,9 @@ P.store = {
       if (typeof p.tauxAUDEUR === "number") p.taux.AUD = p.tauxAUDEUR;
       delete p.tauxAUDEUR;
       if (typeof p.tauxDate === "string") p.tauxDate = { AUD: p.tauxDate }; else if (!p.tauxDate) delete p.tauxDate;   // la date du taux devient « par devise »
-    } }
+    } },
+    // 7A : identifiant d'appareil, ids stables, maj / par / maj_incertaine sur chaque enregistrement, supprimes[] (voir fusion.js)
+    { de: 3, vers: 4, fn: function (e) { P.fusion.migrerV4(e); } }
   ],
   // Amène un état à la version courante. Version supérieure : refusée. Un état déjà à jour n'est pas modifié (idempotent).
   migrer: function (etat) {
@@ -36,6 +38,8 @@ P.store = {
     var v = P.store.vide();
     Object.keys(v).forEach(function (k) { if (o[k] == null) o[k] = v[k]; });
     o.profil = Object.assign(v.profil, o.profil);
+    if (!Array.isArray(o.supprimes)) o.supprimes = [];
+    if (!o.profil.donneesMaj || typeof o.profil.donneesMaj !== "object") o.profil.donneesMaj = {};
     if (["dark", "light", "auto"].indexOf(o.profil.theme) < 0) o.profil.theme = "dark";
     if (o.profil.langue !== "fr" && o.profil.langue !== "en") o.profil.langue = P.i18n.detecter();
     o.profil.revenusVue = Object.assign({ mode: "converti", periode: "annee", annee: P.format.anneeCourante() }, o.profil.revenusVue);
@@ -50,12 +54,22 @@ P.store = {
     return o;
   },
   charger: function () {
-    try { var t = localStorage.getItem(P.config.cle); if (t) return P.store.lire(t); }
+    try { var t = localStorage.getItem(P.config.cle); if (t) return P.store.initAppareil(P.store.lire(t)); }
     catch (e) { if (e.code === "versionFuture") P.store.verrou = e.message; }   // données d'une version plus récente : on ne les écrase jamais
     P.store.premier = !P.store.verrou && !window.SEED_PRIVE;   // ni données enregistrées, ni seed : écran de bienvenue
-    return P.store.depart();
+    return P.store.initAppareil(P.store.depart());
   },
-  sauver: function (d) { if (P.store.verrou) return; try { localStorage.setItem(P.config.cle, JSON.stringify(d)); } catch (e) {} },
+  // Identité de CET appareil (7A) : créée au premier lancement, gardée en mémoire puis écrite dans chaque sauvegarde.
+  // Un import ou une restauration ne peut donc jamais lui faire prendre l'identité d'un autre appareil.
+  appareil: null,
+  initAppareil: function (d) {
+    var p = d.profil = d.profil || {};
+    if (!P.store.appareil) P.store.appareil = { id: p.appareilId || P.fusion.nouvelAppareilId(), nom: p.appareilNom || P.fusion.nomAppareil() };
+    p.appareilId = P.store.appareil.id; p.appareilNom = P.store.appareil.nom;
+    return d;
+  },
+  renommerAppareil: function (nom) { P.store.appareil = P.store.appareil || { id: P.fusion.nouvelAppareilId() }; P.store.appareil.nom = nom; },
+  sauver: function (d) { if (P.store.verrou) return; P.store.initAppareil(d); try { localStorage.setItem(P.config.cle, JSON.stringify(d)); } catch (e) {} },
   // Texte JSON → données de la version courante (accepte aussi l'ancien format data_patrimoine.js ; migre les versions plus anciennes).
   lire: function (texte) {
     var o = JSON.parse(texte);
@@ -101,6 +115,8 @@ P.store.commit = function (action) {
   try { res = action(E.d); } catch (e) { E.d = JSON.parse(avant); throw e; }
   P.store.prec = avant;
   if (typeof res === "string") msg = res; else if (res && res.etat) E.d = res.etat;
+  // 7A : maj / par sur tout ce qui est créé ou modifié, tombstone pour tout ce qui est supprimé (pas pour un remplacement complet ni une fusion, déjà datés)
+  if (!(res && res.etat)) { P.store.initAppareil(E.d); P.fusion.estampiller(JSON.parse(avant), E.d, { par: E.d.profil.appareilId, now: new Date().toISOString() }); }
   if (!(res && res.raz)) E.d.profil.modifsDepuisSauvegarde = (E.d.profil.modifsDepuisSauvegarde || 0) + 1;   // rappel de sauvegarde (raz = import / remplacement complet)
   E.snap = null; P.store.sauver(E.d); P.ui.tout(E); P.ui.toast(msg, true);
   if (P.pwa) P.pwa.apresSaisie();   // stockage persistant : demandé après la première saisie (hors mode fichier)
@@ -142,9 +158,14 @@ P.store.ecrireSnapshot = function (d, date, modifs) {
   return sn;
 };
 // Mouvement signé + relevé du jour. Date antérieure au dernier relevé du compte : mouvement seul.
+// Création d'un mouvement signé (retrait négatif) : point unique, utilisé aussi par la saisie unifiée (saisie.js)
+P.store.ajouterMouvement = function (d, id, date, type, montant, note) {
+  var m = { date: date, compteId: id, type: type, montant: (type === "retrait" ? -1 : 1) * montant };
+  if (note) m.note = note; d.mouvements.push(m); return m;
+};
 P.store.mouvement = function (d, id, date, type, montant, valo) {
   var c = P.calc.compte(d, id), signe = type === "retrait" ? -1 : 1, dv = P.store.derniereValeur(d, id), m = {};
-  d.mouvements.push({ date: date, compteId: id, type: type, montant: signe * montant });
+  P.store.ajouterMouvement(d, id, date, type, montant);
   if (dv && date < dv.date) return P.t("msgMouvementSeul", { d: P.format.date(dv.date) });
   m[id] = c.famille === "investissement" && valo != null ? valo : (dv ? dv.valeur : 0) + signe * montant;
   P.store.ecrireSnapshot(d, date, m);

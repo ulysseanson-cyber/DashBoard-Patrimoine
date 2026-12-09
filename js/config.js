@@ -4,7 +4,7 @@ P.config = {
   cle: "patrimoine.v2",            // nom de la clé dans le localStorage
   // Chaque famille a une couleur de départ et de fin (variables CSS de tokens.css)
   rampes: { epargne: ["--ep-a", "--ep-b"], investissement: ["--in-a", "--in-b"], autre: ["--au-a", "--au-b"] },
-  schemaVersion: 3,   // version du format des données (voir MIGRATIONS dans store.js)
+  schemaVersion: 4,   // version du format des données (voir MIGRATIONS dans store.js)
   // Devises proposées : code ISO, symbole, nombre de décimales usuel
   DEVISES: [
     { code: "EUR", symbole: "€", decimales: 2 }, { code: "USD", symbole: "$", decimales: 2 }, { code: "GBP", symbole: "£", decimales: 2 },

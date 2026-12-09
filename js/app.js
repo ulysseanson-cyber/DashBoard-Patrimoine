@@ -7,10 +7,10 @@
   var menu = function () { return document.getElementById("menu"); };
 
   document.addEventListener("click", function (ev) {
-    if (!ev.target.closest(".menu-zone")) document.querySelectorAll(".menu").forEach(function (x) { x.hidden = true; });
+    if (!ev.target.closest(".menu-zone,.saisir-zone")) document.querySelectorAll(".menu").forEach(function (x) { x.hidden = true; });
     var b = ev.target.closest("[data-act]"); if (!b) return;
     var a = b.dataset.act;
-    if (a === "menu") menu().hidden = !menu().hidden;
+    if (a === "menu") { document.getElementById("menuSaisir").hidden = true; menu().hidden = !menu().hidden; }
     else if (a === "theme") { profil().theme = { dark: "light", light: "auto", auto: "dark" }[profil().theme] || "dark"; maj(); }   // sombre → clair → auto
     else if (a === "langue") { profil().langue = profil().langue === "fr" ? "en" : "fr"; maj(); }
     // Revenus : réglages d'affichage (enregistrés, sans annulation) puis saisie / détail (annulables via commit)
@@ -29,8 +29,13 @@
       var cs = b.closest(".sup"), dt = cs.querySelector(".sup-det"), ouv = dt.hidden; dt.hidden = !ouv; P.ui.deplies[b.dataset.id] = ouv;
       b.setAttribute("aria-expanded", ouv); b.setAttribute("aria-label", P.t(ouv ? "detailMasquer" : "detailAfficher", { x: b.dataset.nom }));
     }
-    else if (a === "plie") document.querySelectorAll('tr[data-parent="' + b.dataset.id + '"]').forEach(function (r) { r.hidden = !r.hidden; });
+    else if (a === "plie") document.querySelectorAll('tr[data-parent="' + b.dataset.id + '"]').forEach(function (r) { r.hidden = !r.hidden; P.ui.deplies[b.dataset.id] = !r.hidden; });
     else if (a === "ajout") P.modales.ajoutSupport(E);
+    else if (a === "saisirMenu") { var ms = document.getElementById("menuSaisir"), ouv = !ms.hidden; document.querySelectorAll(".menu").forEach(function (x) { x.hidden = true; }); ms.hidden = ouv; }
+    else if (a === "saisir") { var mz = document.getElementById("menuSaisir"); if (mz) mz.hidden = true; if (b.dataset.v === "ajout") P.modales.ajoutSupport(E); else P.saisieUi.ouvrir(E, { mode: b.dataset.v }); }
+    else if (a === "saisirFab") P.saisieUi.menuSaisir(E);
+    else if (a === "saisieRapide") P.saisieUi.ouvrir(E, { compteId: b.dataset.id, mode: "rapide" });
+    else if (a === "coursEdit") P.saisieUi.coursEnPlace(E, b);
     else if (a === "mouv") { menu().hidden = true; P.modales.mouvement(E); }
     else if (a === "cmpt") P.modales.menuCompte(E, b.dataset.id);
     else if (a === "maj") P.maj.ouvrir(E);
@@ -40,6 +45,7 @@
     else if (a === "rappel") { menu().hidden = true; P.rappel.ouvrir(E); }
     else if (a === "effort") { profil().affichageEffort = b.dataset.v; maj(); }
     else if (a === "annuler") P.store.annuler();
+    else if (a === "appareil") { menu().hidden = true; P.fusionUi.renommer(E); }
     else if (a === "import") { menu().hidden = true; document.getElementById("fichier").click(); }
     else if (a === "export") { menu().hidden = true; P.sauvegarde.exporter(E); }
     else if (a === "exportCsv") { menu().hidden = true; P.csv.ouvrir(E); }

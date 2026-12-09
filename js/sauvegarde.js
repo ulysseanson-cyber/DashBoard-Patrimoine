@@ -22,12 +22,13 @@ P.sauvegarde = (function () {
   }
   function controle(contenu) { return crc32(JSON.stringify(contenu)); }
   function enveloppe(etat, quand) {
-    return { app: "patrimoine", schemaVersion: etat.schemaVersion, exporteLe: quand || new Date().toISOString(), contenu: etat, controle: controle(etat) };
+    var p = etat.profil || {};   // 7A : l'en-tête dit quel appareil a exporté, et quand
+    return { app: "patrimoine", schemaVersion: etat.schemaVersion, exporteLe: quand || new Date().toISOString(), appareilId: p.appareilId || null, appareilNom: p.appareilNom || null, contenu: etat, controle: controle(etat) };
   }
 
   // ---------- Analyse d'un fichier (sans rien modifier) : { erreurs, avertissements, etat, exporteLe } ----------
   function analyser(texte) {
-    var res = { erreurs: [], avertissements: [], etat: null, exporteLe: null }, o, contenu;
+    var res = { erreurs: [], avertissements: [], etat: null, exporteLe: null, appareilId: null, appareilNom: null, v3: false }, o, contenu;
     try { o = JSON.parse(texte); } catch (e) { res.erreurs.push(t("impJsonInvalide")); return res; }
     if (o === null || typeof o !== "object" || Array.isArray(o)) { res.erreurs.push(t("impPasPatrimoine")); return res; }
     if (o.app !== undefined && o.app !== "patrimoine") { res.erreurs.push(t("impAutreApp")); return res; }
@@ -41,6 +42,13 @@ P.sauvegarde = (function () {
       if (!ancien && !(Array.isArray(o.comptes) && Array.isArray(o.snapshots))) { res.erreurs.push(t("impPasPatrimoine")); return res; }
     }
     var copie = JSON.parse(JSON.stringify(contenu));
+    // 7A : appareil exportateur (lu AVANT la migration, qui en fabriquerait un au hasard) ; un export d'avant la v4 n'a ni appareil ni dates de modification
+    res.v3 = typeof copie.schemaVersion !== "number" || copie.schemaVersion < 4;
+    if (!res.v3) {
+      var pr = copie.profil || {};
+      res.appareilId = typeof o.appareilId === "string" && o.appareilId ? o.appareilId : (typeof pr.appareilId === "string" ? pr.appareilId : null);
+      res.appareilNom = typeof o.appareilNom === "string" && o.appareilNom ? o.appareilNom : (typeof pr.appareilNom === "string" ? pr.appareilNom : null);
+    }
     try {
       if (typeof copie.schemaVersion !== "number" && Array.isArray(copie.snapshots)) copie = P.store.depuisAncien(copie);
       copie = P.store.migrer(copie);   // version supérieure : refusée ; inférieure : migrée
@@ -100,7 +108,12 @@ P.sauvegarde = (function () {
     P.modales.ouvrir({ titre: t("impRefuseTitre"), texte: esc(t("impRefuseTexte")), corps: '<ul class="liste-err">' + li + "</ul>" });
   }
   function ligne(lib, a, b) { return "<tr><th>" + esc(lib) + "</th><td>" + esc(a) + "</td><td>" + esc(b) + "</td></tr>"; }
-  function recapitulatif(E, a) {
+  function recapitulatif(E, a) { if (P.fusionUi) P.fusionUi.ouvrir(E, a); else recapRemplacer(E, a); }
+  function recapRemplacer(E, a) {
+    P.modales.ouvrir({ titre: t("impRecapTitre"), large: true, corps: corpsRemplacement(E, a), ok: t("impRemplacer"), sec: { label: t("annulerImport"), fn: P.modales.fermer },
+      onOk: function () { return remplacer(E, a.etat); } });
+  }
+  function corpsRemplacement(E, a) {
     var n = resume(a.etat), c = resume(E.d), vide = E.d.comptes.length === 0 && E.d.snapshots.length === 0;
     var pat = function (r) { return r.patrimoine == null ? "—" : F.gros(r.patrimoine, r.ref); };
     var corps = (a.avertissements.length ? '<div class="bandeau">' + a.avertissements.map(esc).join("<br>") + "</div>" : "") +
@@ -113,8 +126,7 @@ P.sauvegarde = (function () {
       ligne(t("rvTitre"), n.revenus, vide ? "—" : c.revenus) +
       ligne(t("impPatrimoine"), pat(n), vide ? "—" : pat(c)) + "</tbody></table>" +
       '<p class="discret" style="margin:0">' + esc(t("impRemplaceTexte")) + "</p>";
-    P.modales.ouvrir({ titre: t("impRecapTitre"), large: true, corps: corps, ok: t("impRemplacer"), sec: { label: t("annulerImport"), fn: P.modales.fermer },
-      onOk: function () { return remplacer(E, a.etat); } });
+    return corps;
   }
   // Remplacement complet (pas de fusion) : copie de l'état actuel, puis commit annulable
   function remplacer(E, etat) {
@@ -159,10 +171,11 @@ P.sauvegarde = (function () {
     }
     if (info) info.textContent = t("sauvDerniere", { d: p.derniereSauvegarde ? dateHeure(p.derniereSauvegarde) : t("sauvJamais") }) + " · " + t("sauvModifs", { n: p.modifsDepuisSauvegarde || 0 });
     if (btn) btn.hidden = !copieExiste();
+    if (P.fusionUi) P.fusionUi.rendre(E);   // 7A : nom de l'appareil et dernière fusion dans le menu
   }
   function fermerRappel(E) { try { localStorage.setItem(CLE_RAPPEL, aujourdhuiLocal()); } catch (e) {} rendre(E); }
 
   return { crc32: crc32, controle: controle, enveloppe: enveloppe, analyser: analyser, resume: resume, rappelDu: rappelDu, nomFichier: nomFichier, telecharger: telecharger,
     exporter: exporter, texteExport: texteExport, marquer: marquer, importerFichier: importerFichier, importerTexte: importerTexte, restaurer: restaurer, rendre: rendre, fermerRappel: fermerRappel, copieExiste: copieExiste,
-    CLE_AVANT: CLE_AVANT };
+    CLE_AVANT: CLE_AVANT, remplacer: remplacer, corpsRemplacement: corpsRemplacement, dateHeure: dateHeure, refus: refus };
 })();

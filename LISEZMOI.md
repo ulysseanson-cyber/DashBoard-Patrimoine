@@ -15,12 +15,30 @@ Dans le **stockage local de ton navigateur** (`localStorage`), sur cet appareil 
 - **Sur iPhone / iPad**, Safari peut purger le stockage d'un site peu utilisé : **exporte régulièrement** une sauvegarde.
 - Déplacer ou renommer le dossier peut aussi être vu comme un « autre site » par certains navigateurs : en cas de doute, exporte avant.
 
+## Saisir et mettre à jour (« + Saisir »)
+Une seule feuille **« Mettre à jour »** sert à tout : nouvelle valeur d'un support, versement / retrait, ou les deux d'un coup.
+- **PC** : bouton **« + Saisir »** en haut → *Mettre à jour une valeur*, *Versement / retrait*, puis *Ajouter un support*. **Téléphone** : bouton rond **« + »** en bas à droite (mêmes choix). Tant qu'aucun support n'existe, seul « Ajouter un support » est proposé, en grand.
+- **Directement depuis le détail** : clique sur le montant d'un support (crayon au survol ; toujours visible sur téléphone) ou ouvre son menu **⋯ → Mettre à jour la valeur**. Dans un portefeuille « par lignes », clique sur le **cours** d'une ligne pour le modifier sur place (Entrée valide, Échap annule) : la valeur du compte est recalculée.
+- Dans la feuille, l'**aperçu** montre la valeur avant → après (en € et en %), le total versé, la plus-value et le patrimoine global. Les alertes (retrait supérieur à la valeur, variation > 30 %, opération identique le même jour) **n'empêchent pas** de valider ; une date future, un support clôturé ou un nombre invalide, si.
+- **Valider** enregistre et ferme ; **Valider et suivant** garde la date et revient au choix du support. Entrée valide, Échap ferme, « 1 234,56 » est accepté. Après la saisie, **Annuler** (message en bas) défait l'opération en un geste.
+- Un **versement** augmente la valeur *et* le total versé : la plus-value ne bouge pas. Une **nouvelle valeur seule** n'enregistre qu'un relevé (aucun mouvement).
+
 ## Sauvegarder et restaurer
 - Menu **⋯ → Exporter (sauvegarde JSON)** : télécharge un fichier `patrimoine_AAAA-MM-JJ_HHMM.json` (avec une somme de contrôle). Garde-le dans un endroit sûr (clé USB, cloud perso).
 - Menu **⋯ → Importer** : choisis le fichier. L'application contrôle le fichier, te montre un **récapitulatif** (profil, nombre de supports, période, patrimoine…) comparé à tes données actuelles, puis te demande de confirmer. **L'import remplace tout** (pas de fusion).
 - Juste avant un import, une copie de ton état actuel est gardée : **⋯ → Restaurer l'état précédent** (disponible même après un rechargement, tant que la copie existe).
 - Un **rappel** discret apparaît en bas quand ta dernière sauvegarde est ancienne et que tu as modifié des données (délai réglable dans **Réglages**, 30 jours par défaut, ou désactivé).
 - Menu **⋯ → Exporter en CSV** : 5 tableaux (supports actuels, historique, mouvements, lignes de portefeuille, revenus) pour Excel ou Google Sheets. Choisis « Excel FR » (séparateur `;`, virgule décimale) ou « International » (séparateur `,`, point décimal).
+
+## Utiliser plusieurs appareils (fusion)
+
+Tes données restent sur chaque appareil. Pour les rapprocher : **⋯ → Exporter** sur le premier appareil, puis **⋯ → Importer** sur l'autre et choisir **Fusionner avec mes données**. Avant d'appliquer, l'appli liste ce qui sera ajouté, modifié, supprimé, et les conflits éventuels (un élément modifié des deux côtés sans qu'on sache lequel est le plus récent : tu choisis « Garder la mienne » ou « Garder l'importée »).
+
+- Rien n'est perdu en silence : tout passe par une copie de sécurité (⋯ → Restaurer) et le bouton **Annuler** remet l'état d'avant en un geste.
+- **Remplacer mes données** reste disponible (comportement d'avant : le fichier remplace tout).
+- La langue, le thème et l'affichage des centimes restent propres à chaque appareil ; ils ne sont jamais modifiés par une fusion.
+- **⋯ → Appareil** permet de nommer l'appareil (« Android · Chrome » par défaut) ; ce nom apparaît dans les exports et dans « Dernière fusion : avec … ».
+- Un export d'une ancienne version est accepté, mais ses dates de modification sont inconnues : les différences sont alors traitées comme des conflits.
 
 ## Repartir de zéro
 - **⋯ → Nouveau profil vierge** : propose d'abord d'exporter, demande de retaper le nom du profil, garde une copie de sécurité, puis revient à l'écran de bienvenue.

@@ -110,6 +110,15 @@ P.valid = (function () {
       texte(ch + ".note", r.note);
     });
 
+    // --- Tombstones (7A) : traces de suppression {type, id | cle, maj, par} ---
+    tableau("supprimes", e.supprimes).forEach(function (s, i) {
+      var ch = "supprimes[" + i + "]";
+      if (!objet(s)) return ajouter(ch, "vObjet");
+      texte(ch + ".type", s.type, true);
+      if (s.id == null && s.cle == null) ajouter(ch + ".id", "vTexte"); else if ((s.id != null && typeof s.id !== "string") || (s.cle != null && typeof s.cle !== "string")) ajouter(ch + ".id", "vTexte");
+      texte(ch + ".maj", s.maj);
+    });
+
     // --- Objectif et répartition cible ---
     if (e.objectif != null) { if (!objet(e.objectif)) ajouter("objectif", "vObjet"); else num("objectif.cible", e.objectif.cible, true); }
     if (e.repartitionCible != null) {

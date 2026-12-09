@@ -71,7 +71,7 @@ html.modale-ouverte{overflow:hidden}
   .barre-haut{position:fixed;top:0;left:0;right:0;z-index:6;height:calc(56px + env(safe-area-inset-top,0px));box-sizing:border-box;display:flex;align-items:center;gap:8px;background:var(--bg);border-bottom:1px solid var(--bord);
     padding:env(safe-area-inset-top,0px) max(var(--px,14px),env(safe-area-inset-right,0px)) 0 max(var(--px,14px),env(safe-area-inset-left,0px))}
   .nom{flex:1 1 auto;min-width:0;width:auto;font-size:18px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;min-height:44px}
-  #btnAjout,#btnMvt{display:none}
+  #btnAjout{display:none}
   .puce{flex:none;padding:0 12px;font-size:13px}
   .puce-txt{display:none}.puce-court,.puce-ico{display:inline}
   .puce .pt-ambre{margin-left:0}
@@ -146,3 +146,16 @@ html.modale-ouverte .fab,html.clavier .fab{display:none}
   .modale-corps{padding-top:4px;padding-bottom:8px}
   .modale-pied{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 }
+/* ---- 7C : saisie unifiée sur téléphone ---- */
+@media (max-width:699px){
+  #zoneSaisir{display:none}
+  .modale.saisie{height:100%;width:100%;border-radius:0;border-top:0;box-shadow:none}
+  .modale.saisie .modale-tete::before{display:none}
+  .modale.saisie .modale-tete{padding:14px 16px 10px 20px;border-bottom:1px solid var(--bord)}
+  .modale.saisie .modale-corps{padding:12px 20px 16px}
+  .modale.saisie-menu .choix{min-height:56px;font-size:16px}
+  .crayon{opacity:.7}
+  .val-edit,.cours-edit{min-height:36px;padding:4px 6px}
+  .sa-bas{grid-template-columns:1fr}
+}
+@media (pointer:coarse){.crayon{opacity:.7}}

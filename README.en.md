@@ -15,12 +15,30 @@ In your **browser's local storage** (`localStorage`), on this device only. Nothi
 - **On iPhone / iPad**, Safari may purge the storage of a rarely used site: **export a backup regularly**.
 - Moving or renaming the folder may look like a "different site" to some browsers: when in doubt, export first.
 
+## Entering and updating (“+ Add”)
+One **“Update”** sheet does everything: a support's new value, a deposit / withdrawal, or both at once.
+- **Computer**: the **“+ Add”** button in the header → *Update a value*, *Deposit / withdrawal*, then *Add an account*. **Phone**: the round **“+”** button at the bottom right (same choices). While no account exists, only “Add an account” is offered, large.
+- **Straight from the detail view**: click an account's amount (pencil on hover; always visible on phones) or open its **⋯ menu → Update value**. In a “by lines” portfolio, click a line's **price** to edit it in place (Enter validates, Esc cancels): the account value is recalculated.
+- In the sheet, the **preview** shows value before → after (in € and %), total paid in, gain and overall wealth. Warnings (withdrawal above the value, change > 30 %, identical operation on the same day) **do not block** saving; a future date, a closed account or an invalid number do.
+- **Save** records and closes; **Save and next** keeps the date and returns to the account choice. Enter validates, Esc closes, “1,234.56” is accepted. After saving, **Undo** (message at the bottom) reverts the operation in one gesture.
+- A **deposit** raises the value *and* the total paid in: the gain does not move. A **new value alone** records a statement only (no transaction).
+
 ## Backup and restore
 - Menu **⋯ → Export (JSON backup)**: downloads a `patrimoine_YYYY-MM-DD_HHMM.json` file (with a checksum). Keep it somewhere safe (USB stick, personal cloud).
 - Menu **⋯ → Import**: pick the file. The app checks it, shows a **summary** (profile, number of accounts, period, wealth…) compared with your current data, then asks you to confirm. **Import replaces everything** (no merge).
 - Right before an import, a copy of your current state is kept: **⋯ → Restore previous state** (available even after a reload, as long as the copy exists).
 - A discreet **reminder** appears at the bottom when your last backup is old and you changed data (delay adjustable in **Settings**, 30 days by default, or off).
 - Menu **⋯ → Export as CSV**: 5 tables (current accounts, statement history, transactions, portfolio lines, income) for Excel or Google Sheets. Choose "Excel FR" (`;` separator, decimal comma) or "International" (`,` separator, decimal point).
+
+## Using several devices (merge)
+
+Your data stays on each device. To bring them together: **⋯ → Export** on the first device, then **⋯ → Import** on the other and choose **Merge with my data**. Before anything is applied, the app lists what will be added, changed, deleted, and any conflicts (an item changed on both sides where the most recent cannot be told: you pick "Keep mine" or "Keep the imported one").
+
+- Nothing is lost silently: a safety copy is made (⋯ → Restore) and **Undo** puts everything back in one tap.
+- **Replace my data** is still available (the previous behaviour: the file replaces everything).
+- Language, theme and cents display stay specific to each device; a merge never changes them.
+- **⋯ → Device** lets you name the device ("Android · Chrome" by default); the name appears in exports and in "Last merge: with …".
+- An export from an older version is accepted, but its modification dates are unknown: differences are then treated as conflicts.
 
 ## Starting over
 - **⋯ → New blank profile**: offers to export first, asks you to retype the profile name, keeps a safety copy, then returns to the welcome screen.

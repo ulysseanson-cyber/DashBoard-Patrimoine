@@ -14,6 +14,8 @@ P.ui = {
     $("btnTheme").textContent = (p.theme === "dark" ? "☾ " : p.theme === "light" ? "☀ " : "◐ ") + t("themeBtn"); $("btnLangue").textContent = t("langBtn");
     $("releve").innerHTML = snaps.slice().reverse().map(function (x) { return '<option value="' + F.esc(x.date) + '"' + (s && x.date === s.date ? " selected" : "") + ">" + F.date(x.date) + (x.label ? " · " + F.esc(x.label) : "") + "</option>"; }).join("");
     $("vide").hidden = !!s;
+    // 7C : « Ajouter un support » en grand seulement s'il n'existe aucun support ; sinon menu « + Saisir » (le bouton flottant ouvre la même liste)
+    var aucun = !d.comptes.length; $("btnAjout").hidden = !aucun; $("zoneSaisir").hidden = aucun; $("fabAjout").dataset.act = aucun ? "ajout" : "saisirFab";
     // Bandeau ambre : devises utilisées sans taux (les montants concernés comptent pour 0 dans les totaux)
     var sansTaux = C.devisesSansTaux(p, d);
     $("banTaux").hidden = !sansTaux.length;
@@ -75,6 +77,15 @@ P.ui = {
     if (r.echeanceDepassee) h += '<div class="amb">' + t("echDepassee") + ' <button class="btn mini" data-act="obj" data-id="' + id + '">' + t("nouvelleDate") + "</button></div>";
     return h + '<div class="' + cls + '" style="margin-top:8px">' + t("tonRythme") + " : " + F.gros(reel) + " " + t("parMois") + " · " + sym + " " + t(cle) + '</div><div class="discret" style="font-size:11px">' + t("horsPerf") + "</div></div>";
   },
+  // 7C : édition directe. Valeur d'un support = bouton (crayon) qui ouvre la feuille en mode rapide ; cours d'une ligne (mode lignes) = bouton, modification en place
+  valeurEditable: function (E, c, html, dernier) {
+    if (!dernier || c.dateCloture) return html;
+    return '<button class="val-edit" data-act="saisieRapide" data-id="' + P.format.esc(c.id) + '" aria-label="' + P.format.esc(P.t("saisieEditer", { x: c.nom })) + '"><span class="val-edit-v">' + html + '</span><span class="crayon" aria-hidden="true">✎</span></button>';
+  },
+  coursEditable: function (c, k, html, esp, dernier) {
+    if (!(dernier && c.modeLignes && !c.dateCloture)) return html;
+    return '<button class="cours-edit" data-act="coursEdit" data-id="' + P.format.esc(c.id) + '" data-lg="' + P.format.esc(k) + '" data-esp="' + (esp ? 1 : 0) + '" aria-label="' + P.format.esc(P.t("saisieModifierCours", { x: k })) + '"><span>' + html + '</span><span class="crayon" aria-hidden="true">✎</span></button>';
+  },
   // Tableau : une ligne par support (dépliable), valeur, versé, plus-value (investissement) ou évolution (épargne)
   tableau: function (E, s, snaps, dernier) {
     if (P.mobile.cartes()) { document.getElementById("tableau").innerHTML = ""; return P.ui.cartes(E, s, snaps, dernier); }
@@ -90,12 +101,12 @@ P.ui = {
       if (c.famille === "investissement") { var x = P.calc.verseRef(d, c, s.date); ver = F.detail(x, F.devRef, m); fin = F.delta(F.detail(Math.abs(v - x), F.devRef, m) + (x ? " (" + F.pct((v - x) / x * 100) + ")" : ""), v - x); }
       else if (c.famille === "epargne" && prev) { var q = prev.comptes.find(function (z) { return z.id === c.id; }); if (q) fin = F.delta(F.detail(Math.abs(v - P.calc.eur(d, c, q.valeur)), F.devRef, m), v - P.calc.eur(d, c, q.valeur)); }
       h += '<tr><td>' + (L.length ? '<button class="btn" style="padding:0 7px;margin-right:6px" data-act="plie" data-id="' + F.esc(c.id) + '">⌄</button>' : "") + '<i class="pastille" style="background:' + P.charts.couleur(d, c) + '"></i>' + F.esc(c.nom) + ' <span class="discret">' + F.esc(P.typeLabel(c.type)) + "</span>" + objMini(c, e) + "</td><td>" +
-        F.detail(e.valeur, c.devise, m) + (c.devise !== F.devRef ? '<div class="discret">' + (P.calc.versRef(1, c.devise, d.profil) === null ? "≈ ?" : "≈ " + F.gros(v)) + "</div>" : "") + "</td><td>" + ver + "</td><td>" + fin + "</td><td>" + majCell(c) + "</td><td>" + (c.dateCloture ? "" : (c.famille === "investissement" && dernier ? '<button class="btn mini" data-act="lignes" data-id="' + F.esc(c.id) + '">' + F.esc(t("gererLignes")) + '</button> ' : "") + '<button class="btn mini" data-act="cmpt" data-id="' + F.esc(c.id) + '" aria-label="' + F.esc(t("actions")) + '">⋯</button>') + "</td></tr>";
+        P.ui.valeurEditable(E, c, F.detail(e.valeur, c.devise, m), dernier) + (c.devise !== F.devRef ? '<div class="discret">' + (P.calc.versRef(1, c.devise, d.profil) === null ? "≈ ?" : "≈ " + F.gros(v)) + "</div>" : "") + "</td><td>" + ver + "</td><td>" + fin + "</td><td>" + majCell(c) + "</td><td>" + (c.dateCloture ? "" : (c.famille === "investissement" && dernier ? '<button class="btn mini" data-act="lignes" data-id="' + F.esc(c.id) + '">' + F.esc(t("gererLignes")) + '</button> ' : "") + '<button class="btn mini" data-act="cmpt" data-id="' + F.esc(c.id) + '" aria-label="' + F.esc(t("actions")) + '">⋯</button>') + "</td></tr>";
       var somme = L.reduce(function (x, l) { return x + l.val; }, 0);
-      L.forEach(function (l) {
-        var w = somme ? l.val / somme * 100 : 0, esp = P.calc.estEspeces(l);   // poids dans le compte : la somme fait 100 %
-        h += '<tr class="sous" data-parent="' + F.esc(c.id) + '" hidden><td>↳ ' + F.esc(l.nom) + (l.ticker ? " (" + F.esc(l.ticker) + ")" : "") +
-          (esp ? "" : '<div class="discret">' + t("qte") + " " + l.quantite + (l.pru != null ? " · PRU " + F.detail(l.pru, c.devise, m) : "") + " · " + F.detail(l.cours, c.devise, m) + "</div>") + "</td><td>" + F.detail(l.val, c.devise, m) +
+      L.forEach(function (l, i) {
+        var w = somme ? l.val / somme * 100 : 0, esp = P.calc.estEspeces(l), k = P.saisie.cleLigne(l, i), inclus = !!c.modeLignes;   // poids dans le compte : la somme fait 100 %
+        h += '<tr class="sous" data-parent="' + F.esc(c.id) + '"' + (P.ui.deplies[c.id] ? "" : " hidden") + (inclus ? "" : ' title="' + F.esc(t("saisieHorsValeur")) + '"') + '><td>↳ ' + F.esc(l.nom) + (l.ticker ? " (" + F.esc(l.ticker) + ")" : "") +
+          (esp ? "" : '<div class="discret">' + t("qte") + " " + l.quantite + (l.pru != null ? " · PRU " + F.detail(l.pru, c.devise, m) : "") + " · " + P.ui.coursEditable(c, k, F.detail(l.cours, c.devise, m), false, dernier) + "</div>") + "</td><td>" + (esp ? P.ui.coursEditable(c, k, F.detail(l.val, c.devise, m), true, dernier) : F.detail(l.val, c.devise, m)) +
           "</td><td>" + F.part(w) + '<div class="barre mini-barre"><i style="width:' + w + "%;background:" + P.charts.couleur(d, c) + '"></i></div></td><td>' +
           (l.pv == null ? "—" : F.delta(F.detail(Math.abs(l.pv), c.devise, m) + (l.pru ? " (" + F.pct(l.pv / (l.quantite * l.pru) * 100) + ")" : ""), l.pv)) + "</td><td></td><td></td></tr>";
       });
@@ -122,10 +133,11 @@ P.ui = {
       if (etranger) det += "<div><span>" + t("valeur") + " (" + F.esc(F.devRef) + ")</span><b>" + conv + "</b></div>";
       if (L.length) {
         var somme = L.reduce(function (a, l) { return a + l.val; }, 0);
-        det += '<div class="sup-lignes-t">' + F.esc(t("ligneDe")) + "</div>" + L.map(function (l) {
+        det += '<div class="sup-lignes-t">' + F.esc(t("ligneDe")) + "</div>" + L.map(function (l, i) {
           var w = somme ? l.val / somme * 100 : 0, esp = P.calc.estEspeces(l);
-          return '<div class="sup-lg"><span class="sup-lg-nom">' + F.esc(l.nom) + (l.ticker ? " (" + F.esc(l.ticker) + ")" : "") + "</span><b>" + F.detail(l.val, c.devise, m) + "</b>" +
-            '<span class="discret sup-lg-sous">' + (esp ? "" : t("qte") + " " + l.quantite + (l.pru != null ? " · PRU " + F.detail(l.pru, c.devise, m) : "") + " · " + F.detail(l.cours, c.devise, m) + " · ") + F.part(w) +
+          var k = P.saisie.cleLigne(l, i), inclus = !!c.modeLignes;
+          return '<div class="sup-lg"' + (inclus ? "" : ' title="' + F.esc(t("saisieHorsValeur")) + '"') + '><span class="sup-lg-nom">' + F.esc(l.nom) + (l.ticker ? " (" + F.esc(l.ticker) + ")" : "") + "</span><b>" + (esp ? P.ui.coursEditable(c, k, F.detail(l.val, c.devise, m), true, dernier) : F.detail(l.val, c.devise, m)) + "</b>" +
+            '<span class="discret sup-lg-sous">' + (esp ? "" : t("qte") + " " + l.quantite + (l.pru != null ? " · PRU " + F.detail(l.pru, c.devise, m) : "") + " · " + P.ui.coursEditable(c, k, F.detail(l.cours, c.devise, m), false, dernier) + " · ") + F.part(w) +
             (l.pv == null ? "" : " · " + F.delta(F.detail(Math.abs(l.pv), c.devise, m) + (l.pru ? " (" + F.pct(l.pv / (l.quantite * l.pru) * 100) + ")" : ""), l.pv)) + "</span></div>";
         }).join("");
       }
@@ -135,6 +147,7 @@ P.ui = {
       var tete = '<span class="sup-ico" style="--c:' + couleur + '">' + P.ui.icone(c.famille) + '</span><span class="sup-nom"><b>' + nom + '</b><span class="discret">' + sous + '</span></span><span class="sup-val"><b>' + F.detail(e.valeur, c.devise, m) + "</b>" + (fin ? '<span class="sup-pv">' + fin + "</span>" : "") + "</span>";
       h += '<div class="sup" data-id="' + id + '"><div class="sup-ligne">' +
         (det ? '<button class="sup-tete" data-act="plie" data-id="' + id + '" data-nom="' + nom + '" aria-expanded="' + ouvert + '" aria-label="' + F.esc(t(ouvert ? "detailMasquer" : "detailAfficher", { x: c.nom })) + '">' + tete + "</button>" : '<div class="sup-tete">' + tete + "</div>") +
+        (c.dateCloture || !dernier ? "" : '<button class="btn sup-edit" data-act="saisieRapide" data-id="' + id + '" aria-label="' + F.esc(t("saisieEditer", { x: c.nom })) + '">✎</button>') +
         (c.dateCloture ? "" : '<button class="btn sup-menu" data-act="cmpt" data-id="' + id + '" aria-label="' + F.esc(t("actionsDe", { x: c.nom })) + '">⋯</button>') + "</div>" +
         (function () { if (!c.objectif) return ""; var cb = c.objectif.cible, pc = cb ? Math.min(100, v / cb * 100) : 0; return '<div class="objmini" data-act="obj" data-id="' + id + '" title="' + F.esc(t("objectif")) + '"><div class="barre"><i style="width:' + pc + '%"></i></div><span class="discret">' + F.part(pc) + " · " + t("restant").toLowerCase() + " " + F.gros(Math.max(0, cb - v)) + "</span></div>"; })() +
         (det ? '<div class="sup-det"' + (ouvert ? "" : " hidden") + ">" + det + "</div>" : "") + "</div>";

@@ -19,11 +19,19 @@
   <header class="entete">
     <div class="barre-haut">
       <input id="nom" class="nom" data-act="nom" data-i18n-ph="nomProfil" data-i18n-aria="nomProfil">
-      <button class="btn primaire" id="btnAjout" data-act="ajout" data-i18n="ajouter"></button>
-      <button class="btn" id="btnMvt" data-act="mouv" data-i18n="mouvementBtn"></button>
+      <button class="btn primaire" id="btnAjout" data-act="ajout" data-i18n="ajouter" hidden></button>
+      <div class="saisir-zone" id="zoneSaisir"><button class="btn primaire" id="btnSaisir" data-act="saisirMenu" aria-haspopup="true" data-i18n="saisirBtn"></button>
+        <div class="menu menu-saisir" id="menuSaisir" hidden>
+          <button data-act="saisir" data-v="valeur" data-i18n="saisieMajValeur"></button>
+          <button data-act="saisir" data-v="mouvement" data-i18n="saisieMouvement"></button>
+          <!-- Emplacement réservé : « Saisie rapide » (étape ultérieure, non implémentée) -->
+          <button data-act="saisirRapide" id="btnSaisieRapide" data-i18n="saisieRapide" hidden></button>
+          <div class="menu-sep" role="separator"></div>
+          <button data-act="saisir" data-v="ajout" data-i18n="saisieAjoutSupport"></button>
+        </div></div>
       <button class="puce" id="puceMaj" data-act="maj" data-i18n-title="majTitre"></button>
       <div class="menu-zone"><button class="btn" data-act="menu" aria-haspopup="true" data-i18n-aria="menu">⋯</button>
-        <div class="menu" id="menu" hidden><button data-act="mouv" class="mobile-seul" data-i18n="mouvementBtn"></button><button data-act="reglages" data-i18n="reglages"></button><div class="menu-info" id="menuSauv"></div><button data-act="export" data-i18n="exporter"></button><button data-act="partager" id="btnPartager" data-i18n="partagerSauv" hidden></button><button data-act="exportCsv" data-i18n="exporterCsv"></button><button data-act="import" data-i18n="importer"></button><button data-act="restaurer" id="btnRestaurer" data-i18n="restaurerPrec" hidden></button><button data-act="obj" data-id="global" data-i18n="objGlobal"></button><button data-act="rappel" data-i18n="rappelMenu"></button><button data-act="reset" data-i18n="reset"></button><button data-act="nouveau" data-i18n="nouveauProfil"></button><button data-act="installer" id="btnInstaller" data-i18n="installer" hidden></button><button data-act="installerIos" id="btnInstallerIos" data-i18n="installerIos" hidden></button></div></div>
+        <div class="menu" id="menu" hidden><button data-act="reglages" data-i18n="reglages"></button><button data-act="appareil" id="btnAppareil"></button><div class="menu-info" id="menuSauv"></div><button data-act="export" data-i18n="exporter"></button><button data-act="partager" id="btnPartager" data-i18n="partagerSauv" hidden></button><button data-act="exportCsv" data-i18n="exporterCsv"></button><button data-act="import" data-i18n="importer"></button><div class="menu-info" id="menuFusion" hidden></div><button data-act="restaurer" id="btnRestaurer" data-i18n="restaurerPrec" hidden></button><button data-act="obj" data-id="global" data-i18n="objGlobal"></button><button data-act="rappel" data-i18n="rappelMenu"></button><button data-act="reset" data-i18n="reset"></button><button data-act="nouveau" data-i18n="nouveauProfil"></button><button data-act="installer" id="btnInstaller" data-i18n="installer" hidden></button><button data-act="installerIos" id="btnInstallerIos" data-i18n="installerIos" hidden></button></div></div>
     </div>
     <div class="outils">
       <select id="releve" data-act="releve" data-i18n-aria="releve"></select>
@@ -60,12 +68,12 @@
 </main>
 <div class="bandeau bandeau-bas" id="banMaj" hidden role="status"></div>
 <div class="bandeau bandeau-bas" id="banSauv" hidden role="status"></div>
-<button class="fab" id="fabAjout" data-act="ajout" data-i18n-aria="ajouterAria">+</button>
+<button class="fab" id="fabAjout" data-act="saisirFab" data-i18n-aria="saisirBtn">+</button>
 <div class="toast" id="toast" hidden role="status"><span></span><button class="btn mini" data-act="annuler" data-i18n="annulerBtn"></button></div>
 <!-- Ordre important : chaque fichier s'appuie sur les précédents. Aucun module ES. -->
 <script src="lib/chart.umd.min.js"></script>
-<script src="js/version.js"></script><script src="js/config.js"></script><script src="js/i18n.js"></script><script src="js/format.js"></script><script src="js/mobile.js"></script>
+<script src="js/version.js"></script><script src="js/config.js"></script><script src="js/i18n.js"></script><script src="js/format.js"></script><script src="js/mobile.js"></script><script src="js/fusion.js"></script>
 <script src="data/exemple.js" onerror="void 0"></script><script src="js/store.js"></script><script src="js/calc.js"></script><script src="js/charts.js"></script>
-<script src="js/ui.js"></script><script src="js/modales.js"></script><script src="js/lignes.js"></script><script src="js/maj.js"></script><script src="js/objectifs.js"></script><script src="js/cible.js"></script><script src="js/rappel.js"></script><script src="js/reglages.js"></script><script src="js/validation.js"></script><script src="js/sauvegarde.js"></script><script src="js/csv.js"></script><script src="js/bienvenue.js"></script><script src="js/pwa.js"></script><script src="js/revenus.js"></script><script src="js/modales-revenus.js"></script><script src="js/app.js"></script>
+<script src="js/ui.js"></script><script src="js/modales.js"></script><script src="js/lignes.js"></script><script src="js/maj.js"></script><script src="js/objectifs.js"></script><script src="js/cible.js"></script><script src="js/rappel.js"></script><script src="js/reglages.js"></script><script src="js/validation.js"></script><script src="js/sauvegarde.js"></script><script src="js/csv.js"></script><script src="js/bienvenue.js"></script><script src="js/pwa.js"></script><script src="js/revenus.js"></script><script src="js/modales-revenus.js"></script><script src="js/saisie.js"></script><script src="js/saisie-ui.js"></script><script src="js/fusion-ui.js"></script><script src="js/app.js"></script>
 </body>
 </html>

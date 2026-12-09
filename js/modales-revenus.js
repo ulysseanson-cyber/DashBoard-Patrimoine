@@ -3,7 +3,6 @@
 P.revModales = (function () {
   var F = P.format, K = P.calc, t = P.t, esc = F.esc, anDetail = null;
 
-  function suivantId(d) { var n = 0; d.revenus.forEach(function (r) { var m = /^r(\d+)$/.exec(r.id || ""); if (m) n = Math.max(n, +m[1]); }); return n + 1; }
   function cleMois(a, m) { return a + "-" + ("0" + m).slice(-2); }
   function nombreFr(x) { return x == null ? "" : String(x).replace(".", ","); }
 
@@ -50,7 +49,7 @@ P.revModales = (function () {
             if (n.note) x.note = n.note; else delete x.note;
             return t("rvMsgModifie");
           }
-          var id = suivantId(d); L.forEach(function (r) { r.id = "r" + (id++); d.revenus.push(r); });
+          L.forEach(function (r) { r.id = P.fusion.nouvelId("r"); d.revenus.push(r); });   // id aléatoire : unique même entre deux appareils (7A)
           d.profil.revenusVue.annee = an;   // la carte affiche l'année qui vient d'être saisie
           return L.length > 1 ? t("rvMsgAjoutes", { n: L.length }) : t("rvMsgAjoute");
         });
